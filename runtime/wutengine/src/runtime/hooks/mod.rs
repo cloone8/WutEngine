@@ -32,10 +32,6 @@ impl<T: ?Sized> RegisteredHooks<T> {
 
     /// Borrows the hooks mutably, keeping the list as-is, except for hooks registered while running the hooks
     #[track_caller]
-    #[cfg_attr(
-        not(feature = "interactive"),
-        expect(unused, reason = "Only used for quit requests at the moment")
-    )]
     fn for_each_hook_mut(&self, mut cb: impl FnMut(&mut T)) {
         thread_context::assert_main_context();
 
@@ -192,5 +188,23 @@ pub(crate) fn run_quit_requested_hooks(request: &mut QuitRequest) {
 
     QUIT_REQUESTED_HOOKS.for_each_hook_mut(|hook| {
         hook(request);
+    });
+}
+
+static ON_FRAME_HOOKS: RegisteredHooks<dyn FnMut() + Send + 'static> = RegisteredHooks::new();
+
+/// NOTE: Temporary hook for testing until systems arrive. Remove ASAP when we can run per-frame
+/// game code in a proper way
+#[doc(hidden)]
+pub fn register_on_frame_hook(hook: impl FnMut() + Send + 'static) {
+    ON_FRAME_HOOKS.insert(Box::new(hook));
+}
+
+///NOTE: Temporary, see [`register_on_frame_hook`]
+pub(crate) fn run_on_frame_hooks() {
+    profiling::function_scope!();
+
+    ON_FRAME_HOOKS.for_each_hook_mut(|hook| {
+        hook();
     });
 }

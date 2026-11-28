@@ -8,6 +8,7 @@ use wutengine_renderer::render;
 use wutengine_sync::thread_context;
 
 use crate::log;
+use crate::runtime::hooks;
 use crate::time;
 
 cfg_select! {
@@ -120,6 +121,9 @@ impl FrameState {
 
     fn game_update() {
         profiling::function_scope!();
+
+        //NOTE: Temporary hook, remove ASAP when systems arrive
+        hooks::run_on_frame_hooks();
     }
 
     fn animation() {
