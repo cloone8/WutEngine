@@ -88,6 +88,7 @@ Exceptions and crates in use:
 | `cpal` (desktop audio output), audio decoder crates | Stand-ins; the mixer is the engine's own ([Audio](../systems/audio.md)) |
 | `gilrs` (gamepads) | Stand-in behind the engine's own gamepad API; Android needs another backend later ([Input and camera](../systems/input_camera.md)) |
 | A node editor crate | Not used: the node editor widget is built on egui |
+| `clap` (command-line parsing) | Kept for the CLI tools only; the runtime parses its own command line with a small parser of its own, since `clap` would grow the `.wasm` by hundreds of KB ([Configuration](../core/configuration.md)) |
 
 - **The ECS is the exception to building it yourself:** an existing crate wherever one fits, hecs, wrapped in the
   engine's own API; an own ECS only if no crate fits. Why hecs: deterministic query order on every target, safe

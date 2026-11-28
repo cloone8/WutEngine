@@ -82,6 +82,13 @@ Consequences:
   (fetched asynchronously on the web) and not compiled into the binary. Why: configuration is needed synchronously at
   start-up, and compiling it in would close the door on prebuilt players for script-only projects.
 
+## The command line
+
+- **The runtime parses its command line with its own small parser** (`wutengine_argparse`), not `clap`; the CLI tools
+  use `clap` for their richer interfaces. Why: `clap` would work in the runtime, on the web too, but adds about
+  240 KB to the `.wasm` (about 65 KB gzipped) with only `std` and `derive`, and about 360 KB with help, usage and
+  suggestions, for a grammar that is small.
+
 ## The web's command line
 
 - **The page passes it in:** the command-line layer on the web is a list of arguments the page hands to the loader

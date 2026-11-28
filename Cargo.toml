@@ -8,10 +8,12 @@ members = [
   "runtime/wutengine_renderer",
   "runtime/wutengine_sync",
   "runtime/wutengine_executor",
+  "runtime/wutengine_argparse",
   "xtask",
   "demos/hello",
   "demos/window",
-  "demos/headless", "runtime/wutengine_argparse",
+  "demos/headless",
+  "demos/argparse",
 ]
 
 [workspace.package]
@@ -36,6 +38,7 @@ wutengine_macro = { version = "0.7.0", path = "runtime/wutengine_macro", default
 wutengine_renderer = { version = "0.7.0", path = "runtime/wutengine_renderer", default-features = false }
 wutengine_math = { version = "0.7.0", path = "runtime/wutengine_math", default-features = false }
 wutengine_executor = { version = "0.7.0", path = "runtime/wutengine_executor", default-features = false }
+wutengine_argparse = { version = "0.7.0", path = "runtime/wutengine_argparse", default-features = false }
 
 # External crates
 anstyle = { version = "1.0", default-features = false }
