@@ -272,6 +272,15 @@ fn configure(surface_id: SurfaceId, surface: &mut SurfaceData) {
         Vec::new()
     };
 
+    let desired_maximum_frame_latency = if surface.surface_type == SurfaceType::Main {
+        2
+    } else {
+        // Non-main surfaces always get 3, as they prefer `Mailbox` as the present mode.
+        // `Mailbox` only runs at unlimited framerates if this setting is 3, so this
+        // must be the fixed value if we want the main surface to control the pace.
+        3
+    };
+
     let surface_configuration = SurfaceConfiguration {
         usage: TextureUsages::RENDER_ATTACHMENT,
         format,
@@ -279,7 +288,7 @@ fn configure(surface_id: SurfaceId, surface: &mut SurfaceData) {
         width: surface.size.0,
         height: surface.size.1,
         present_mode,
-        desired_maximum_frame_latency: 2, // TODO: Make configurable
+        desired_maximum_frame_latency,
         alpha_mode: CompositeAlphaMode::Opaque,
         view_formats,
     };
