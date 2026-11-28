@@ -11,6 +11,7 @@ use wutengine_sync::thread_context;
 use crate::log;
 use crate::panic_handling;
 use crate::platform;
+use crate::profiling;
 use crate::runtime::driver::headless::HeadlessApp;
 use crate::time;
 use crate::window;
@@ -74,6 +75,10 @@ pub(crate) fn run(options: &StartupOptions, app_entrypoint: impl FnOnce() + 'sta
         log::LogSettings::with_default_categories(),
         vec![platform::base_log_output()],
     );
+
+    // Enable profiling. If the build does not include profiling, does nothing.
+    // TODO: Make this togglable without needing build features
+    profiling::enable_profiling();
 
     platform::add_log_outputs(options);
 

@@ -55,6 +55,7 @@ quote = { version = "1", default-features = false }
 proc-macro2 = { version = "1", default-features = false }
 wgpu = { version = "30", default-features = false }
 glam = { version = "0.34", default-features = false }
+puffin_http = { version = "0.17" }
 
 
 [workspace.lints.rust]
