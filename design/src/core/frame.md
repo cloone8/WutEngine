@@ -122,6 +122,14 @@ anti-goal is magic (parameter injection, macros), and explicit declarations avoi
   or hidden), the frame limiter paces at its refresh rate. Why: one frame can follow only one display's refresh;
   waiting on every window lets the slowest monitor set the pace, and waits in turn have been reported to divide the
   frame rate. Kept possible: each window rendered at its own monitor's rate ([Later](../later.md)).
+- **A maximum frame latency setting for the main window, an integer, 2 by default** (wgpu's
+  `desired_maximum_frame_latency`). 0 is invalid; wgpu clamps the value to what the backend supports, and a value
+  above 3 logs a warning, since it only adds latency. 1 is the low-latency choice for light games: CPU and GPU work
+  then share one refresh, and with the image held from the end of the previous frame, a frame that doesn't fit
+  halves the frame rate. **Other windows always use 3.** Why: 2 lets CPU and GPU each use a full refresh at little
+  latency; with `Mailbox`, a latency of 2 caps the frame rate at twice the monitor's refresh rate (on DX12, the
+  latency times the refresh rate), so another window on a slower monitor would otherwise pace the frame. The same cap
+  applies to the main window with vsync Fast. Ignored on the web, where the browser decides.
 - **A frame-rate cap, off by default on desktop,** for vsync off, battery and laptops. It waits at the same point as the
   display wait, as above, without spinning by default (a "precise" option spins the last part). With vsync on, only
   divisors of the refresh rate are allowed (others round down, since they judder). **Each deadline is the previous

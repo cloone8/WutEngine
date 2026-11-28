@@ -50,8 +50,10 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
 - **Decide:** how frame-time snapping detects a fixed refresh rate. To start: winit's reported rate confirmed by the
   measured average, re-estimated on monitor, vsync or fullscreen changes. Revisit when snapping is built
   ([Time and the frame](core/frame.md)).
-- **Decide:** the latency setting (two frames in flight by default, a "low latency" option with one). Also watch the
-  60 Hz fixed rate during implementation ([Time and the frame](core/frame.md)).
+- **Implementation (step 3):** watch the 60 Hz fixed rate during implementation ([Time and the
+  frame](core/frame.md)).
+- **Verify (step 3):** frame pacing on Windows and Linux (X11 and Wayland), including whether a frame cap paces better
+  there ([Time and the frame](core/frame.md)).
 - **Implementation:** for the job system ([Jobs and async](core/jobs.md)):
   - the executor, pool layout and thread counts, affinity and the I/O thread count;
   - the main-thread time slice (length and split), the batch cut-off value and the queue design;
@@ -63,7 +65,6 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
   - how typed field handles into nested structs compose;
   - the module name (`settings::` or `config::`).
 - **Verify:** for engine core:
-  - frame pacing on Windows and Linux (X11 and Wayland), including whether a frame cap paces better there;
   - whether the web page gets any say in vsync;
   - the allocator tagging cost on Linux, Windows and wasm;
   - whether boa's loop-limit error can name the script line;

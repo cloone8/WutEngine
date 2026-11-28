@@ -121,10 +121,15 @@ and quits.
   [Configuration](core/configuration.md)). The overlay takes raw keyboard and mouse events from the window, since
   input comes in step 7. It needs no renderer beyond step 2's: egui draws itself as the last pass on each window's
   surface, which becomes the render graph's final pass in step 5.
-- **Open questions settled in this step** ([Open questions](open.md), marked step 3), by checkpoint: reserved
-  configuration section names and engine and game log levels with the configuration; an already-finished task with
-  the jobs; cursor shapes and the development overlay (panels, profiler recording, diagnostics, input and cursor
-  while open, the egui integration, the flamegraph) with the overlay.
+- **A stand-in update hook,** hidden from the documentation: game code run once per frame in the update phase, for
+  this step's demos. Step 4 removes it. Why: nothing else runs game code each frame before systems exist, and pulling
+  systems forward would mean designing their registration before their data access. One hook only: fixed steps can
+  be counted with `fixed_step_num()`.
+- **Open questions settled in this step** ([Open questions](open.md), marked step 3), by checkpoint: watching the
+  60 Hz fixed rate and verifying frame pacing on Windows and Linux with time and frame pacing (comparing the frame cap
+  once it can be set); reserved configuration section names and engine and game log levels with the configuration; an
+  already-finished task with the jobs; cursor shapes and the development overlay (panels, profiler recording,
+  diagnostics, input and cursor while open, the egui integration, the flamegraph) with the overlay.
 
 Demos, in the order they are built:
 1. **Time and frame pacing:** the window's colour pulses with `time()`; a log line each second shows the frame rate
@@ -158,6 +163,8 @@ line, on desktop and the web.
   each group, and the schedule view ([Object model](world/object_model.md), [Time and the frame](core/frame.md)).
 - The transform hierarchy and its propagation pass; transform-less entities ([Object model](world/object_model.md)).
 - Reflection: serde values plus a derived schema; decide the derive crate here ([Reflection](world/reflection.md)).
+- **Remove step 3's stand-in update hook,** porting the demos that use it to systems. Why: per-frame game code runs
+  in systems, and the hook was only there until they existed.
 - **An entity list in the development overlay,** proposed: the hierarchy, and the selected entity's components shown
   and edited through reflection. Why: it is the only view of the world before the renderer exists, and a first
   version of the editor's inspector and of runtime inspection ([Profiling and debugging
