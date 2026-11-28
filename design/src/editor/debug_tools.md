@@ -12,9 +12,13 @@ debugging ([Scripting](../scripting/README.md)).
 
 1. **CPU profiling:** engine code is instrumented with scopes, with puffin as the CPU profiler. **Every script callback
    gets a scope automatically** (class and method name), so script time shows up without users doing anything;
-   scripts can add their own scopes. Viewed in two places: the in-game overlay (everywhere, the web included) and the
-   editor, which receives the play-mode player's frames through the editor link. Why: one protocol instead of a
-   separate profiler server, which couldn't run on the web anyway.
+   scripts can add their own scopes. Viewed in three places: the in-game overlay (everywhere, the web included); the
+   editor, which receives the play-mode player's frames through the editor link; and, on desktop, puffin's own
+   external viewer (`puffin_viewer`) through puffin's server (`puffin_http`), in development builds, turned on by a
+   setting, listening on localhost by default. Why the external viewer too: it works before the overlay and the
+   editor exist, it is the only viewer for a headless run (no overlay, often no editor), and it costs one small
+   dependency; the web can't open a server, so there the overlay is the viewer. An own standalone viewer may replace
+   puffin's later ([Later](../later.md)).
 2. **GPU timing:** timestamp queries per render-graph pass where supported, shown as a GPU track in the same profiler.
 3. **Stats:** frame time (CPU and GPU), draw calls, triangles, entity and script counts, script time, GPU memory
    (tracked by the engine's own allocations), assets loading; in the overlay and the editor.

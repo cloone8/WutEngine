@@ -7,7 +7,7 @@ use wgpu::Operations;
 use wgpu::RenderPassColorAttachment;
 use wgpu::RenderPassDescriptor;
 use wgpu::StoreOp;
-use wutengine_math::Color;
+use wutengine_math::color::Color;
 use wutengine_sync::thread_context;
 
 use crate::array_to_wgpu_color;

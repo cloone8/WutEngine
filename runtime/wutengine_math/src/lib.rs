@@ -2,6 +2,4 @@
 
 pub use glam::*;
 
-mod color;
-
-pub use color::*;
+pub mod color;

@@ -132,8 +132,8 @@ pub(crate) fn should_quit() -> bool {
     SHOULD_QUIT.load(Ordering::Acquire)
 }
 
-/// Requests that the WutEngine runtime quits as soon as possible.
-/// This call might still return. Duplicate calls are ignored, as the first
+/// Schedules that the WutEngine runtime quits as soon as possible.
+/// This call returns. Duplicate calls are ignored, as the first
 /// call is already final.
 ///
 /// This call always overrides a quit _request_. If called from a `quit requested` handler,

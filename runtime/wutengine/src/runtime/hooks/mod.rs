@@ -1,4 +1,7 @@
-//! Various runtime hooks and hook registration
+//! Various runtime hooks and hook registration.
+//!
+//! The hook handler registration functions here can be called at any time, and from any thread. The
+//! handlers themselves run in registration order and on the main thread.
 
 use core::mem;
 use core::sync::atomic::AtomicBool;
@@ -78,7 +81,7 @@ impl<T: ?Sized> RegisteredHooks<T> {
 static STARTED_HOOKS: RegisteredHooks<dyn FnOnce() + Send + 'static> = RegisteredHooks::new();
 
 /// Registers a new hook that runs when the engine is done with startup, and is starting the main
-/// loop
+/// loop. This hook is only fired once.
 pub fn register_started_hook(hook: impl FnOnce() + Send + 'static) {
     if STARTED_HOOKS.has_run() {
         log::warn!("New started hook registered even though the event already fired");
@@ -103,7 +106,8 @@ pub(crate) fn run_started_hooks() {
 
 static QUITTING_HOOKS: RegisteredHooks<dyn FnOnce() + Send + 'static> = RegisteredHooks::new();
 
-/// Register a new `quitting` hook that fires when the engine is shutting down.
+/// Register a new `quitting` hook that fires when the engine is shutting down. This hook is only
+/// fired once.
 pub fn register_quitting_hook(hook: impl FnOnce() + Send + 'static) {
     if QUITTING_HOOKS.has_run() {
         log::warn!("New started hook registered even though the event already fired");
@@ -164,6 +168,14 @@ static QUIT_REQUESTED_HOOKS: RegisteredHooks<dyn FnMut(&mut QuitRequest) + Send 
 /// allows the hook to cancel the quit. Cancelling a quit is final and
 /// cannot be overridden by other hooks. All hooks run, in registration order, even
 /// if an earlier hook already cancelled the request.
+///
+/// Handlers must return immediately. If user input is needed, they should cancel the
+/// request and call [`runtime::quit`](crate::runtime::quit) after confirming that
+/// shutdown is desired.
+///
+/// Note that [`runtime::quit`](crate::runtime::quit) does not fire this hook, as it's unstoppable.
+/// Only cancellable quit requests, like trying to close the main window through the OS
+/// title bar, result in the calling of these handlers.
 pub fn register_quit_requested_hook(hook: impl FnMut(&mut QuitRequest) + Send + 'static) {
     QUIT_REQUESTED_HOOKS.insert(Box::new(hook));
 }

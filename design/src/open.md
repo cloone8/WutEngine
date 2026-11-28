@@ -278,8 +278,8 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
   ([Documentation](editor/documentation.md)).
 - **Decide (step 3):** for the development overlay ([Profiling and debugging tools](editor/debug_tools.md)):
   - a registry of overlay panels (Rust only, development builds only) with an open/close hook;
-  - profiler scopes recording only while someone watches (the overlay's profiler open, or the editor link
-    subscribed), with a setting to always record;
+  - profiler scopes recording only while someone watches (the overlay's profiler open, the editor link
+    subscribed, or an external viewer connected), with a setting to always record;
   - built-in diagnostic panels: GPU adapter, driver, features and limits (also logged at start-up), each window's
     surface format, present mode and latency, a browsable settings view; input devices with live action states come
     with step 7;
@@ -288,7 +288,8 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
   - the engine's egui integration: fed from ordered window events (positions, repeats, physical keys, pointer gone,
     scroll in pixels), never rebuilt from polled state; user textures (render textures shown in egui) from the start;
     drawn last, after tonemapping, at full resolution, blending in encoded values;
-  - who draws the flamegraph: the engine's own view on egui, or upstream puffin_egui with its egui version lag.
+  - who draws the flamegraph: the engine's own view on egui, upstream puffin_egui with its egui version lag, or the
+    user's own fork of puffin_egui from the old engine, vendored (kept up to date by hand; its licence notices kept).
 - **Decide (step 6):** conventions for the CLI tools: data on stdout and logs on stderr, a non-zero exit when any
   input failed, and a JSON dump of a cache or pack entry ([Building and shipping](editor/shipping.md)).
 - **Decide (step 14):** for shipped builds ([Building and shipping](editor/shipping.md)): the Windows executable's

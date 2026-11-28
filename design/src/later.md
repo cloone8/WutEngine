@@ -191,6 +191,9 @@ forgotten; none of them has a design yet.
 - CPU memory stats and leak detection, on the engine's memory counters.
 - Replay and input journaling; games writing the per-step input record themselves.
 - GPU-side printf and debug drawing.
+- An own standalone profiler viewer, an egui app showing the same profiler view as the overlay and the editor,
+  replacing puffin's external viewer on desktop once the engine has a flow for building its own egui tools
+  ([Profiling and debugging tools](editor/debug_tools.md)).
 
 ## Ecosystem
 

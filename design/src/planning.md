@@ -28,13 +28,15 @@ less fun.
 
 - **A demo is a program in the repository's `demos/` folder,** run with one `cargo xtask` command on desktop, or
   built and served locally for a browser with a flag. On the web, log output is the browser console.
+- **A step's demos are listed in the order they are built:** each checkpoint builds on the ones before it, so the
+  list is also the order of implementation within the step.
 - **A checkpoint is done when its demo runs on desktop and in a browser,** like the step it belongs to, except
   where the feature doesn't exist on the web (more windows, headless, the CLI tools, the editor).
 - **Demos that fail on purpose** (a crash, a broken script) do it only when a demo setting asks, so the smoke run
   below stays clean.
 - **Demos are kept working:** a step that breaks an earlier demo fixes it. One `cargo xtask` command runs every demo
-  on desktop for a few frames in strict mode, where a logged error fails the run, so the demos are the engine's smoke
-  tests ([Error handling](core/errors.md)).
+  on desktop for a few frames, failing on a crash or a non-zero exit code, so the demos are the engine's smoke tests.
+  A strict mode where a logged error also fails the run is deferred ([Error handling](core/errors.md)).
 - **Pure logic is checked by unit tests instead** (the math types, `WorldPos`, chunked reductions, reflection
   round-trips), since there is no engine in tests ([Lifecycle and memory](core/lifecycle.md)).
 - **Demos grow into each other:** the window demo becomes the frame demo, the world becomes cubes, the cubes load a
@@ -109,31 +111,37 @@ and quits.
   windows (closing one never quits), the main window's settings from the configuration, and on the web an error for a
   second window ([Windowing and display](systems/windowing.md)).
 - **The crash paths:** the crash message (a message box on desktop, the page message on the web) for `fatal_error`
-  (in since step 2), and strict mode for the smoke runs, proposed ([Error handling](core/errors.md)).
+  (in since step 2), and the smoke run over every demo ([Error handling](core/errors.md)).
 - Frame pacing: simulation once per frame and every window rendered, vsync paced by the main window, acquiring each
   surface at the end of the frame, the frame limiter ([Time and the frame](core/frame.md)).
 - The puffin backend for the profiling scopes (each driver already finishes a profiler frame per frame, and one for
-  start-up, since step 2), and the development overlay
-  with the puffin flamegraph and stats, the development console over settings, and pause, step and time scale from
-  it ([Profiling and debugging tools](editor/debug_tools.md), [Configuration](core/configuration.md)). The overlay
-  takes raw keyboard and mouse events from the window, since input comes in step 7.
-- **Open questions settled in this step** ([Open questions](open.md), marked step 3): reserved configuration section
-  names, engine and game log levels, an already-finished task, cursor shapes, the development overlay (panels,
-  profiler recording, diagnostics, input and cursor while open, the egui integration, the flamegraph).
+  start-up, since step 2), viewed in puffin's external viewer on desktop from the first checkpoint; then the
+  development overlay with the puffin flamegraph and stats, the development console over settings, and pause, step
+  and time scale from it ([Profiling and debugging tools](editor/debug_tools.md),
+  [Configuration](core/configuration.md)). The overlay takes raw keyboard and mouse events from the window, since
+  input comes in step 7. It needs no renderer beyond step 2's: egui draws itself as the last pass on each window's
+  surface, which becomes the render graph's final pass in step 5.
+- **Open questions settled in this step** ([Open questions](open.md), marked step 3), by checkpoint: reserved
+  configuration section names and engine and game log levels with the configuration; an already-finished task with
+  the jobs; cursor shapes and the development overlay (panels, profiler recording, diagnostics, input and cursor
+  while open, the egui integration, the flamegraph) with the overlay.
 
-Demos:
-1. The window's title and size come from `config.toml`, the command line (on the web, the loader's arguments)
-   overrides them, and its colour comes from the demo's own configuration section.
-2. On desktop, more windows, each cleared to its own colour: closing one leaves the others, closing the main window
-   quits. On the web, the second window's error is logged.
-3. A demo setting causes a panic or a `fatal_error`: the crash message box (on the web, the page message) and the
-   log, with the right path taken for each.
-4. Each window's colour pulses with `time()`; a log line each second shows the frame rate and the fixed steps (about
-   60). Vsync and the frame cap, set from the command line, change the frame rate.
-5. A file read (a fetch on the web) and a long `compute` job run while the colours keep pulsing without a hitch;
-   their results are logged.
-6. The overlay shows the compute job in the flamegraph; the console changes the demo's colour setting live, pauses,
-   steps and changes the time scale.
+Demos, in the order they are built:
+1. **Time and frame pacing:** the window's colour pulses with `time()`; a log line each second shows the frame rate
+   and the fixed steps (about 60); pause and time scale work from code. On desktop, puffin's external viewer shows
+   the frames.
+2. **Configuration:** the window's title and size come from `config.toml`, the command line (on the web, the
+   loader's arguments) overrides them, and its colour comes from the demo's own configuration section. Vsync and the
+   frame cap, set from the command line, change the frame rate.
+3. **Crash paths:** a demo setting causes a panic or a `fatal_error`: the crash message box (on the web, the page
+   message) and the log, with the right path taken for each. From here on, the smoke run checks that every demo runs
+   a few frames and exits cleanly.
+4. **Jobs:** a file read (a fetch on the web) and a long `compute` job run while the colour keeps pulsing without a
+   hitch; their results are logged.
+5. **More windows:** on desktop, more windows, awaited through `ready()`, each pulsing in its own colour: closing
+   one leaves the others, closing the main window quits. On the web, the second window's error is logged.
+6. **Overlay:** the overlay shows the compute job in the flamegraph, and the stats.
+7. **Console:** the console changes the demo's colour setting live, pauses, steps and changes the time scale.
 
 Done when the game loop runs at a steady pace with the overlay and console, configured from a file and the command
 line, on desktop and the web.

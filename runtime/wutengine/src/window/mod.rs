@@ -142,7 +142,11 @@ impl Window {
         }
     }
 
-    /// Returns a handle to the main window
+    /// Returns a handle to the main window.
+    ///
+    /// Returns [`None`] when running in headless mode. In normal (interactive)
+    /// mode, returns [`Some`] after the [`started hook`](`crate::runtime::hooks::register_started_hook`)
+    /// is called.
     #[must_use]
     #[inline]
     pub fn main() -> Option<Self> {
@@ -200,7 +204,11 @@ impl Window {
         })
     }
 
-    /// Returns the OS scale factor for this window
+    /// Returns the OS scale factor for this window.
+    ///
+    /// Note: Before the window is actually open (see [`WindowState`] and [`Self::state`]), the
+    /// runtime cannot know the final scale factor yet. Until the window is actually open,
+    /// this function always returns `1.0`
     #[must_use]
     #[inline]
     pub fn scale_factor(self) -> f64 {
