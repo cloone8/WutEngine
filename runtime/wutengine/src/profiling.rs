@@ -40,14 +40,15 @@ mod imp {
         match (should_be_on, server.as_mut()) {
             (true, None) => {
                 // Create a server
-                let new_server =
-                    match Server::new(format!("0.0.0.0:{}", puffin_http::DEFAULT_PORT).as_str()) {
-                        Ok(s) => s,
-                        Err(e) => {
-                            log::error!("Failed to start profiling HTTP server: {e}");
-                            return;
-                        }
-                    };
+                let new_server = match Server::new(
+                    format!("127.0.0.1:{}", puffin_http::DEFAULT_PORT).as_str(),
+                ) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        log::error!("Failed to start profiling HTTP server: {e}");
+                        return;
+                    }
+                };
 
                 *server = Some(new_server);
             }
