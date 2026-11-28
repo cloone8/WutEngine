@@ -1,0 +1,23 @@
+[package]
+name = "wutengine_argparse"
+description = "Argument parser for the WutEngine runtime"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+homepage.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+[dependencies]
+wutengine_log = { workspace = true }
+
+derive_more = { workspace = true, features = ["display", "error"] }
+profiling = { workspace = true }
+
+[lints]
+workspace = true

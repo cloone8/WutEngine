@@ -2568,6 +2568,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wutengine_argparse"
+version = "0.7.0"
+dependencies = [
+ "derive_more",
+ "profiling",
+ "wutengine_log",
+]
+
+[[package]]
 name = "wutengine_executor"
 version = "0.7.0"
 dependencies = [

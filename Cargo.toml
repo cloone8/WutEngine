@@ -11,7 +11,7 @@ members = [
   "xtask",
   "demos/hello",
   "demos/window",
-  "demos/headless",
+  "demos/headless", "runtime/wutengine_argparse",
 ]
 
 [workspace.package]
