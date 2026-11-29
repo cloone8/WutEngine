@@ -31,6 +31,11 @@ use wutengine_sync::RwLock;
 
 mod outputs;
 
+#[allow(
+    unreachable_pub,
+    unused,
+    reason = "If no features are enabled, this re-exports nothing"
+)]
 pub use outputs::*;
 
 /// A single log message

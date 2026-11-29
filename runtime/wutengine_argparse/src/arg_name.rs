@@ -54,11 +54,32 @@ impl ArgName {
     }
 
     /// Returns whether the given key name would match this argument name
-    pub(crate) fn key_matches(&self, key: &KeyName) -> bool {
+    pub(crate) fn key_matches(&self, key: KeyName) -> bool {
         match key {
-            KeyName::Long(key_long) => self.long.as_str() == key_long.as_str(),
-            KeyName::Short(key_sh) => self.short.is_some_and(|my_sh| my_sh == *key_sh),
+            KeyName::Long(key_long) => self.long.as_str() == key_long,
+            KeyName::Short(key_sh) => self.short.is_some_and(|my_sh| my_sh == key_sh),
         }
+    }
+}
+
+impl From<&str> for ArgName {
+    #[inline]
+    fn from(value: &str) -> Self {
+        Self::new(value, None).expect("Invalid argument long name")
+    }
+}
+
+impl From<(&str, char)> for ArgName {
+    #[inline]
+    fn from((long, short): (&str, char)) -> Self {
+        Self::new(long, Some(short)).expect("Invalid argument name")
+    }
+}
+
+impl From<(&str, Option<char>)> for ArgName {
+    #[inline]
+    fn from((long, short): (&str, Option<char>)) -> Self {
+        Self::new(long, short).expect("Invalid argument name")
     }
 }
 
