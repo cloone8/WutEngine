@@ -146,7 +146,13 @@ impl FrameState {
         profiling::function_scope!();
 
         #[cfg(feature = "interactive")]
-        render::render();
+        {
+            use crate::runtime;
+
+            if !runtime::is_headless() {
+                render::render();
+            }
+        }
     }
 
     /// Returns `(real_time, game_delta)`

@@ -24,9 +24,6 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
   - whether bone names are resolved to indices at load.
 - **Implementation:** the concrete subsystem order at start-up and shut-down, the fatal-error hook's timeout, and a
   splash window during start-up ([Lifecycle and memory](core/lifecycle.md)).
-- **Decide (with the command line):** the switch that starts a graphics build headless, and whether it is a
-  configuration value or read before the configuration ([Lifecycle and memory](core/lifecycle.md#headless),
-  [Configuration](core/configuration.md)).
 - **Decide:** for quitting on winit 0.31 ([Lifecycle and memory](core/lifecycle.md)):
   - how `quit()` stops the game on the web. It throws today, which from inside a winit callback would unwind through
     winit's web runner mid-dispatch. To start: quit through winit's `exit()`, then show the page message.
@@ -76,6 +73,35 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
 - **Decide (step 3):** separate default log levels for the engine with its dependencies (wgpu, naga, ...) and for
   game code, also as the editor console's default filters ([Profiling and debugging
   tools](editor/debug_tools.md)).
+- **Decide (step 3):** namespaces for command-line arguments ([Configuration](core/configuration.md#the-command-line)).
+  The engine, packages and the game register into one flat namespace, and a clash shows only at start-up, as an error
+  from the registration. So an engine version that adds an argument can break a game that already registered that
+  name, and packages can clash with each other with no way to recover. The syntax ends up in launch scripts, store
+  launch options, web templates and the editor's play-mode launcher, so changing it later breaks those. The engine's
+  arguments are already long-only (except `-h`), which keeps short names free but not long ones. Options:
+  - engine arguments before a `--` and the game's after it, each parsed against its own registrations (as Godot's
+    user arguments). This also keeps arguments the game doesn't own (from Xcode or a launcher) out of the game's list;
+  - a documented list of reserved long names, which an engine version only adds to with a note;
+  - package arguments prefixed with the package's name.
+
+  This decides the start-up order too: [Start-up](core/configuration.md#start-up) reads the command line before the
+  registrations, but today it is parsed after the entry point, and logging's settings are set a second time after
+  the parse. With a separate engine part, the engine's arguments could be parsed before the entry point again.
+- **Decide (step 3):** which inputs are registered arguments and which are settings set by path from the command
+  line ([Configuration](core/configuration.md#the-command-line)). Both reach the program from the command line, but a
+  registered argument bypasses the layers, "set by", locks, the console and the editor, against the one read path.
+  To start: a setting is set only by its path; registered arguments are only for what isn't a setting (run modes such
+  as `--headless`, one-off actions such as connecting to a host, the registration run's mode, the editor link).
+- **Decide (step 3, before configuration is built):** revisit the [Configuration](core/configuration.md) chapter
+  against a write-up of how configuration is meant to be used in practice, so the design fits that use and problems
+  show early. The chapter as it stands, and the checkpoint's earlier decisions about it, may change. Questions to
+  answer with it:
+  - what `--config <path>` does. Being considered: adding configuration files on top of the project's, as one more
+    sparse patch layer. Then: where it sits in the layer order, whether it can be given more than once (in
+    command-line order), what "set by" shows for its values, and what it does on the web, where files can't be read
+    synchronously and the loader hands in the configuration (an error, ignored with a warning, or a URL the loader
+    fetches);
+  - how the engine finds the project's own configuration files before there is a build step (step 6).
 - **Decide (step 3):** an already-finished task (`Task::from_value`), so a cache hit and a load share one code path
   ([Jobs and async](core/jobs.md)).
 - **Decide (step 4):** the order of commands and new entity IDs coming from parallel systems: for example buffers

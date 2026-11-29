@@ -66,14 +66,18 @@ pub(super) fn main(options: StartupOptions, app_entrypoint: impl FnOnce() + 'sta
     unreachable_pub,
     reason = "Exported to JavaScript, not to Rust. `wasm_bindgen` requires `pub`"
 )]
-pub fn start_web(canvas: Option<HtmlCanvasElement>) {
+pub fn start_web(canvas: Option<HtmlCanvasElement>, args: Option<Vec<String>>) {
     let Some(startup_args) = WEB_STARTUP_ARGS.take() else {
         panic!("Web init was not called");
     };
 
     MAIN_CANVAS.set(canvas);
 
-    runtime::run(&startup_args.options, startup_args.app_entrypoint);
+    runtime::run(
+        &startup_args.options,
+        args.unwrap_or_default(),
+        startup_args.app_entrypoint,
+    );
 }
 
 /// The log output that is available from the very start: the browser console

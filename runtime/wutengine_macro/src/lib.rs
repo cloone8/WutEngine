@@ -39,7 +39,6 @@ pub fn main(
             let opts = ::wutengine::runtime::StartupOptions {
                 org_name: #org_name,
                 app_name: #app_name,
-                headless: false
             };
 
             ::wutengine::runtime::_wutengine_entry(opts, #app_entrypoint_name);

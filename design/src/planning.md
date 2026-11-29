@@ -127,9 +127,11 @@ and quits.
   be counted with `fixed_step_num()`.
 - **Open questions settled in this step** ([Open questions](open.md), marked step 3), by checkpoint: watching the
   60 Hz fixed rate and verifying frame pacing on Windows and Linux with time and frame pacing (comparing the frame cap
-  once it can be set); reserved configuration section names and engine and game log levels with the configuration; an
-  already-finished task with the jobs; cursor shapes and the development overlay (panels, profiler recording,
-  diagnostics, input and cursor while open, the egui integration, the flamegraph) with the overlay.
+  once it can be set); with the configuration, first the chapter revisited against a write-up of its intended use
+  (with `--config`), then reserved configuration section names, engine and game log levels, argument namespaces, and
+  arguments against settings; an already-finished task with the jobs; cursor shapes and the development overlay
+  (panels, profiler recording, diagnostics, input and cursor while open, the egui integration, the flamegraph) with
+  the overlay.
 
 Demos, in the order they are built:
 1. **Time and frame pacing:** the window's colour pulses with `time()`; a log line each second shows the frame rate

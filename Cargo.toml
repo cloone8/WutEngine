@@ -13,7 +13,6 @@ members = [
   "demos/hello",
   "demos/window",
   "demos/headless",
-  "demos/argparse",
 ]
 
 [workspace.package]

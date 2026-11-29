@@ -88,6 +88,29 @@ Consequences:
   use `clap` for their richer interfaces. Why: `clap` would work in the runtime, on the web too, but adds about
   240 KB to the `.wasm` (about 65 KB gzipped) with only `std` and `derive`, and about 360 KB with help, usage and
   suggestions, for a grammar that is small.
+- **Arguments are registered** by the engine and by the game's entry point (`args::add_arg`), with a long name, an
+  optional short name, and whether it is a switch or takes values. A name that clashes with one already registered is
+  an error returned to the caller.
+- **The command line is parsed once, straight after the entry point;** registration closes there. Problems (unknown
+  arguments, missing values, a switch with a value that isn't a boolean) are logged as one warning, and the run
+  continues with the arguments that did parse.
+- **The parsed arguments are readable by the engine and by game code** (`args::get_args()`) from then on, **not in the
+  entry point.** Why: the entry point only registers ([Lifecycle and memory](lifecycle.md#start-up)), and the
+  registration run that writes the `.d.ts` files ([Scripting](../scripting/README.md)) needs registrations that don't
+  depend on the run's input.
+- **Registered arguments are a Rust API only.** Scripts load after the parse (on the web from packs fetched
+  asynchronously), so they can't register arguments, and script-only projects on a prebuilt player have no entry
+  point of their own. Their command-line input goes through `[game]` values set by path.
+- **Platforms without a command line** (Android and iOS, later) parse an empty list, as does a web page that passes
+  no arguments.
+- **The engine's arguments are long-only,** except `--help`/`-h`, which prints the usage. Why: short names are few,
+  so they are left to the game; `-h` for help is what every command line expects. The engine's arguments:
+  - `--headless` ([Lifecycle and memory](lifecycle.md#headless));
+  - `--set <path>=<value>`: the configuration's command-line layer, a setting by its path;
+  - `--config <path>`: still open, perhaps additional configuration files ([Open questions](../open.md));
+  - `--help`/`-h`: the usage (printing it comes later).
+- Kept possible: positional arguments, for opening a file passed by the OS (a file association, a file dropped on the
+  executable) or a project path for the editor. Today a bare value is an error, so adding them breaks nothing.
 
 ## The web's command line
 

@@ -1,9 +1,6 @@
 #![doc = include_str!("../README.md")]
 
-use core::fmt::Display;
 use std::ffi::OsString;
-use std::fmt;
-use std::fmt::Formatter;
 
 mod arg_name;
 mod parsed;
@@ -65,7 +62,7 @@ impl ArgParser {
     pub fn add_arg(
         &mut self,
         name: impl Into<ArgName>,
-        value_type: ArgType,
+        argument_type: ArgType,
     ) -> Result<(), ArgName> {
         let name = name.into();
 
@@ -73,7 +70,7 @@ impl ArgParser {
             return Err(clashing_arg.0.clone());
         }
 
-        self.known_args.push((name, value_type));
+        self.known_args.push((name, argument_type));
 
         Ok(())
     }
@@ -96,7 +93,7 @@ impl ArgParser {
     pub fn parse(
         &self,
         args: impl IntoIterator<Item = impl Into<OsString>>,
-    ) -> Result<Parsed, ParseErrors> {
+    ) -> (Parsed, Vec<ParseErr>) {
         profiling::function_scope!();
 
         let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
@@ -115,37 +112,6 @@ enum KeyName<'a> {
     /// A short key, like `-k`
     #[display("-{_0}")]
     Short(char),
-}
-
-/// A list of parse errors from a call to [`ArgParser::parse`]
-#[derive(Debug, derive_more::Error)]
-pub struct ParseErrors(#[error(not(source))] Vec<ParseErr>);
-
-impl ParseErrors {
-    /// New and empty
-    const fn new() -> Self {
-        Self(Vec::new())
-    }
-
-    /// Push a new error onto the list
-    fn push(&mut self, err: ParseErr) {
-        self.0.push(err);
-    }
-
-    /// If true, no errors are present
-    const fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-}
-
-impl Display for ParseErrors {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        for (i, err) in self.0.iter().enumerate() {
-            writeln!(f, "{i}: {err}")?;
-        }
-
-        Ok(())
-    }
 }
 
 /// An error while parsing input arguments
@@ -181,7 +147,6 @@ mod test {
     use crate::ArgType;
     use crate::KeyName;
     use crate::ParseErr;
-    use crate::ParseErrors;
     use crate::Parsed;
 
     /// Shared test parser. Two switches (one without a short name) and two key-value
@@ -203,22 +168,33 @@ mod test {
         parser
     }
 
-    /// Parses `args` with [`parser`]
-    pub(crate) fn parse(args: &[&str]) -> Result<Parsed, ParseErrors> {
-        parser().parse(args.iter().copied())
+    /// Takes the result of [`ArgParser::parse`], asserts it has no errors, and returns the parsed values
+    #[track_caller]
+    pub(crate) fn expect_ok((parsed, errors): (Parsed, Vec<ParseErr>), msg: &str) -> Parsed {
+        assert!(errors.is_empty(), "{msg}: unexpected errors {errors:?}");
+        parsed
     }
 
-    /// Parses `args` with [`parser`], expecting it to fail, and returns the errors
+    /// Takes the result of [`ArgParser::parse`], asserts it has errors, and returns them
+    #[track_caller]
+    pub(crate) fn expect_errors((_, errors): (Parsed, Vec<ParseErr>), msg: &str) -> Vec<ParseErr> {
+        assert!(!errors.is_empty(), "{msg}: expected errors");
+        errors
+    }
+
+    /// Parses `args` with [`parser`], expecting errors, and returns the errors
+    #[track_caller]
     pub(crate) fn parse_errors(args: &[&str]) -> Vec<ParseErr> {
-        parser()
-            .parse(args.iter().copied())
-            .expect_err("parsing should fail")
-            .0
+        expect_errors(parser().parse(args.iter().copied()), "parsing should fail")
     }
 
-    /// Parses `args` with [`parser`], expecting it to succeed
+    /// Parses `args` with [`parser`], expecting no errors
+    #[track_caller]
     pub(crate) fn parse_ok(args: &[&str]) -> Parsed {
-        parse(args).expect("parsing should succeed")
+        expect_ok(
+            parser().parse(args.iter().copied()),
+            "parsing should succeed",
+        )
     }
 
     /// `prefix` followed by a code unit that isn't valid UTF-8: a `0xFF` byte on Unix, a lone surrogate on Windows
@@ -392,23 +368,6 @@ mod test {
     fn key_name_display() {
         assert_eq!(KeyName::Long("config").to_string(), "--config", "long");
         assert_eq!(KeyName::Short('c').to_string(), "-c", "short");
-    }
-
-    /// The error list displays every error on its own line, numbered in order
-    #[test]
-    fn parse_errors_display() {
-        let mut errors = ParseErrors::new();
-        assert!(errors.is_empty(), "new list is empty");
-
-        errors.push(ParseErr::UnknownKey("--nope".to_owned()));
-        errors.push(ParseErr::KeyExpected(OsString::from("value")));
-        assert!(!errors.is_empty(), "list with errors is not empty");
-
-        assert_eq!(
-            errors.to_string(),
-            "0: Unknown argument: --nope\n1: Expected key, got argument: value\n",
-            "display"
-        );
     }
 
     /// Every error variant names the offending input in its message

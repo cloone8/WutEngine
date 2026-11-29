@@ -4,10 +4,12 @@ use core::panic::Location;
 use core::sync::atomic::AtomicBool;
 use core::sync::atomic::Ordering;
 use core::time::Duration;
+use std::ffi::OsString;
 use std::panic;
 
 use wutengine_sync::thread_context;
 
+use crate::args;
 use crate::log;
 use crate::panic_handling;
 use crate::platform;
@@ -39,11 +41,6 @@ pub struct StartupOptions {
 
     /// Application name, used for storing/loading data
     pub app_name: &'static str,
-
-    /// Whether the application should be run in headless mode, even if the
-    /// build is an interactive one. If the build is a headless build, this is
-    /// ignored
-    pub headless: bool,
 }
 
 /// Entry point of the WutEngine runtime. Must be called once, from the main thread.
@@ -60,7 +57,11 @@ pub fn _wutengine_entry(
 }
 
 /// Runs the engine until its event loop exits. Called by the platform once it is ready to start
-pub(crate) fn run(options: &StartupOptions, app_entrypoint: impl FnOnce() + 'static) {
+pub(crate) fn run(
+    options: &StartupOptions,
+    input_args: impl IntoIterator<Item = impl Into<OsString>>,
+    app_entrypoint: impl FnOnce() + 'static,
+) {
     static INIT: AtomicBool = AtomicBool::new(false);
 
     if INIT.swap(true, Ordering::Relaxed) {
@@ -82,12 +83,26 @@ pub(crate) fn run(options: &StartupOptions, app_entrypoint: impl FnOnce() + 'sta
 
     platform::add_log_outputs(options);
 
-    if options.headless {
-        HEADLESS.store(true, Ordering::Relaxed);
-    }
+    args::init_default_argument_parser();
 
     // Run the app entrypoint first, so that users can have chance to run registrations
     app_entrypoint();
+
+    let arg_parse_errs = args::parse_args(input_args);
+
+    if !arg_parse_errs.is_empty() {
+        let msg = arg_parse_errs
+            .into_iter()
+            .map(|e| e.to_string())
+            .collect::<Vec<_>>()
+            .join("\n\t* ");
+
+        log::warn!("Failed to parse some arguments:\n\t* {msg}");
+    }
+
+    if args::get_args().get_switch("headless").unwrap_or(false) {
+        HEADLESS.store(true, Ordering::Relaxed);
+    }
 
     // Start the window manager
     window::init();

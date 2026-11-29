@@ -9,16 +9,15 @@ use crate::ArgType;
 use crate::ArgValue;
 use crate::KeyName;
 use crate::ParseErr;
-use crate::ParseErrors;
 use crate::Parsed;
 
 /// Implementation for [`Self::parse`] to prevent excessive codegen
-pub(super) fn parse_full(parser: &ArgParser, args: Vec<OsString>) -> Result<Parsed, ParseErrors> {
+pub(super) fn parse_full(parser: &ArgParser, args: Vec<OsString>) -> (Parsed, Vec<ParseErr>) {
     profiling::function_scope!();
 
     let mut parsed_vals: Vec<Vec<ArgValue>> = vec![Vec::new(); parser.known_args.len()];
 
-    let mut errors = ParseErrors::new();
+    let mut errors = Vec::new();
 
     let mut arg_iter = args.into_iter().peekable();
 
@@ -52,11 +51,7 @@ pub(super) fn parse_full(parser: &ArgParser, args: Vec<OsString>) -> Result<Pars
         }
     }
 
-    if errors.is_empty() {
-        Ok(Parsed::new(parser, parsed_vals))
-    } else {
-        Err(errors)
-    }
+    (Parsed::new(parser, parsed_vals), errors)
 }
 
 fn parse_single_arg(
@@ -222,6 +217,9 @@ mod test {
     use super::split_on_equals;
     use crate::KeyName;
     use crate::ParseErr;
+    #[cfg(any(unix, windows))]
+    use crate::test::expect_errors;
+    use crate::test::expect_ok;
     use crate::test::parse_errors;
     use crate::test::parse_ok;
     use crate::test::parser;
@@ -436,16 +434,16 @@ mod test {
     fn input_collection_types() {
         let parser = parser();
 
-        let from_array = parser.parse(["--name", "a"]).expect("array of &str");
-        let from_strings = parser
-            .parse(vec![String::from("--name"), String::from("a")])
-            .expect("Vec<String>");
-        let from_os_strings = parser
-            .parse(vec![OsString::from("--name"), OsString::from("a")])
-            .expect("Vec<OsString>");
-        let from_iter = parser
-            .parse("--name a".split(' '))
-            .expect("iterator of &str");
+        let from_array = expect_ok(parser.parse(["--name", "a"]), "array of &str");
+        let from_strings = expect_ok(
+            parser.parse(vec![String::from("--name"), String::from("a")]),
+            "Vec<String>",
+        );
+        let from_os_strings = expect_ok(
+            parser.parse(vec![OsString::from("--name"), OsString::from("a")]),
+            "Vec<OsString>",
+        );
+        let from_iter = expect_ok(parser.parse("--name a".split(' ')), "iterator of &str");
 
         for parsed in [from_array, from_strings, from_os_strings, from_iter] {
             assert_eq!(parsed.get_string("name"), Some("a"), "{parsed:?}");
@@ -689,10 +687,23 @@ mod test {
         }
     }
 
-    /// Parsing doesn't stop at the first error: every error is collected, in order
+    /// Parsing doesn't stop at the first error: every error is collected, in order, and the valid
+    /// arguments in between are still parsed
     #[test]
     fn errors_are_collected() {
-        let errors = parse_errors(&["--nope", "--headless=maybe", "--name", "a", "stray", "-c"]);
+        let (parsed, errors) =
+            parser().parse(["--nope", "--headless=maybe", "--name", "a", "stray", "-c"]);
+
+        assert_eq!(
+            parsed.get_string("name"),
+            Some("a"),
+            "valid argument between errors"
+        );
+        assert_eq!(
+            parsed.get_switch("headless"),
+            Some(false),
+            "switch with an invalid value counts as not given"
+        );
 
         assert_eq!(errors.len(), 4, "four errors: {errors:?}");
         assert!(
@@ -722,16 +733,17 @@ mod test {
         let value = crate::test::with_invalid_utf8("path");
         let attached = crate::test::with_invalid_utf8("--name=path");
 
-        let parsed = parser()
-            .parse([OsString::from("--name"), value.clone()])
-            .expect("separate value");
+        let parsed = expect_ok(
+            parser().parse([OsString::from("--name"), value.clone()]),
+            "separate value",
+        );
         assert_eq!(
             parsed.get_string_os("name"),
             Some(value.as_os_str()),
             "separate"
         );
 
-        let parsed = parser().parse([attached]).expect("attached value");
+        let parsed = expect_ok(parser().parse([attached]), "attached value");
         assert_eq!(
             parsed.get_string_os("name"),
             Some(value.as_os_str()),
@@ -745,7 +757,7 @@ mod test {
     fn invalid_utf8_key() {
         let key = crate::test::with_invalid_utf8("--name");
 
-        let errors = parser().parse([key.clone()]).expect_err("invalid key").0;
+        let errors = expect_errors(parser().parse([key.clone()]), "invalid key");
 
         assert_eq!(errors.len(), 1, "one error: {errors:?}");
         assert!(
@@ -760,10 +772,10 @@ mod test {
     fn invalid_utf8_after_switch() {
         let stray = crate::test::with_invalid_utf8("");
 
-        let errors = parser()
-            .parse([OsString::from("--headless"), stray])
-            .expect_err("stray argument")
-            .0;
+        let errors = expect_errors(
+            parser().parse([OsString::from("--headless"), stray]),
+            "stray argument",
+        );
 
         assert_eq!(errors.len(), 1, "one error: {errors:?}");
     }

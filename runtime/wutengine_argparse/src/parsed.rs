@@ -274,6 +274,7 @@ mod test {
     use crate::ArgType;
     use crate::FromParsedArg;
     use crate::FromParsedArgErr;
+    use crate::test::expect_ok;
     use crate::test::parse_ok;
 
     /// A test type parsed from a decimal number
@@ -326,9 +327,10 @@ mod test {
     /// A parser without any registered arguments parses an empty argument list
     #[test]
     fn no_registered_arguments() {
-        let parsed = ArgParser::new()
-            .parse(Vec::<&str>::new())
-            .expect("nothing to fail on");
+        let parsed = expect_ok(
+            ArgParser::new().parse(Vec::<&str>::new()),
+            "nothing to fail on",
+        );
 
         assert_eq!(parsed.get_switch("headless"), None, "nothing registered");
         assert_eq!(parsed.to_string(), "", "nothing to display");
@@ -415,16 +417,17 @@ mod test {
     fn invalid_utf8_values() {
         let bad = crate::test::with_invalid_utf8("path");
 
-        let parsed = crate::test::parser()
-            .parse([
+        let parsed = expect_ok(
+            crate::test::parser().parse([
                 "--name".into(),
                 bad.clone(),
                 "-c".into(),
                 "good".into(),
                 "-c".into(),
                 bad.clone(),
-            ])
-            .expect("valid arguments");
+            ]),
+            "valid arguments",
+        );
 
         assert_eq!(
             parsed.get_string_os("name"),
@@ -564,9 +567,10 @@ mod test {
             .add_arg(("name", 'n'), ArgType::KeyVal)
             .expect("Arg has no clash");
 
-        let parsed = parser
-            .parse(["-n", "game", "-c", "a=1", "--headless", "-c", "b=2"])
-            .expect("valid arguments");
+        let parsed = expect_ok(
+            parser.parse(["-n", "game", "-c", "a=1", "--headless", "-c", "b=2"]),
+            "valid arguments",
+        );
 
         assert_eq!(
             parsed.to_string(),

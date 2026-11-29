@@ -15,7 +15,7 @@ pub(super) type StartRet = !;
 
 /// Platform entry point, called from the game's `main`. Runs the engine, then exits the process
 pub(super) fn main(options: StartupOptions, app_entrypoint: impl FnOnce() + 'static) -> StartRet {
-    runtime::run(&options, app_entrypoint);
+    runtime::run(&options, std::env::args_os().skip(1), app_entrypoint);
     runtime::exit_now(0);
 }
 

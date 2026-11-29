@@ -108,9 +108,10 @@ the same; "headless" below means either.
   [Game size and precision](../goals/game_size.md)).
 - **A graphics build can also run headless,** turned on by a command-line switch, like Unity's `-batchmode
   -nographics`, Unreal's `-nullrhi` and Godot's `--headless`. It runs without winit, a window, or a GPU or audio
-  device, as a headless build does. The switch's exact form comes with the command-line layer
-  ([Configuration](configuration.md)). Why: the same build then serves as a local test server, or runs in CI without
-  a display.
+  device, as a headless build does. The switch is `--headless`, a plain command-line argument rather than a
+  configuration value, read when the command line is parsed after the game's entry point
+  ([Configuration](configuration.md#the-command-line)). Why: the same build then serves as a local test server, or
+  runs in CI without a display.
 - **Engine code asks one question: is this run headless?** (`is_headless()`, always true in a headless build), and
   never checks the build feature to decide behaviour. `#[cfg]` is only for code that names what a headless build
   leaves out: the winit driver and the renderer and audio crates. Why: checking the feature gives the wrong answer in
