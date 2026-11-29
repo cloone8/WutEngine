@@ -26,11 +26,8 @@ pub enum ArgType {
     /// Accept plain `--key`, and `--key=true` or `--key true` formats
     Switch,
 
-    /// Expect one value
-    Single,
-
-    /// The argument can be repeated, and each repetition expects a value
-    Multiple,
+    /// An argument that takes one or more values
+    KeyVal,
 }
 
 impl Default for ArgParser {
@@ -65,17 +62,20 @@ impl ArgParser {
 
     /// Register a new arg so that the parser accepts it. For details on the name
     /// and type, see their respective types [`ArgName`] and [`ArgType`]
-    pub fn add_arg(&mut self, name: impl Into<ArgName>, value_type: ArgType) {
+    pub fn add_arg(
+        &mut self,
+        name: impl Into<ArgName>,
+        value_type: ArgType,
+    ) -> Result<(), ArgName> {
         let name = name.into();
 
         if let Some(clashing_arg) = self.has_clashing_arg(&name) {
-            panic!(
-                "New argument clashes with existing argument. New: {name}, existing: {} of type '{}'",
-                clashing_arg.0, clashing_arg.1
-            );
+            return Err(clashing_arg.0.clone());
         }
 
         self.known_args.push((name, value_type));
+
+        Ok(())
     }
 
     /// Find the matching argument type for the given key name.
@@ -176,6 +176,7 @@ pub enum ParseErr {
 mod test {
     use std::ffi::OsString;
 
+    use crate::ArgName;
     use crate::ArgParser;
     use crate::ArgType;
     use crate::KeyName;
@@ -183,14 +184,22 @@ mod test {
     use crate::ParseErrors;
     use crate::Parsed;
 
-    /// Shared test parser. Two switches (one without a short name), a multiple and a single
-    /// argument. Indices: `headless` 0, `verbose` 1, `config` 2, `name` 3
+    /// Shared test parser. Two switches (one without a short name) and two key-value
+    /// arguments. Indices: `headless` 0, `verbose` 1, `config` 2, `name` 3
     pub(crate) fn parser() -> ArgParser {
         let mut parser = ArgParser::new();
-        parser.add_arg("headless", ArgType::Switch);
-        parser.add_arg(("verbose", 'v'), ArgType::Switch);
-        parser.add_arg(("config", 'c'), ArgType::Multiple);
-        parser.add_arg(("name", 'n'), ArgType::Single);
+        parser
+            .add_arg("headless", ArgType::Switch)
+            .expect("Arg has no clash");
+        parser
+            .add_arg(("verbose", 'v'), ArgType::Switch)
+            .expect("Arg has no clash");
+        parser
+            .add_arg(("config", 'c'), ArgType::KeyVal)
+            .expect("Arg has no clash");
+        parser
+            .add_arg(("name", 'n'), ArgType::KeyVal)
+            .expect("Arg has no clash");
         parser
     }
 
@@ -261,36 +270,61 @@ mod test {
             [
                 ArgType::Switch,
                 ArgType::Switch,
-                ArgType::Multiple,
-                ArgType::Single
+                ArgType::KeyVal,
+                ArgType::KeyVal
             ],
             "types"
         );
     }
 
-    /// Registering a second argument with the same long name panics, even with a different type
+    /// Registering a second argument with the same long name gives the existing argument as the error,
+    /// even with a different type, and doesn't register the new one
     #[test]
-    #[should_panic(expected = "clashes with existing argument")]
-    fn add_arg_long_clash_panics() {
+    fn add_arg_long_clash_errors() {
         let mut parser = parser();
-        parser.add_arg("headless", ArgType::Single);
+
+        assert_eq!(
+            parser.add_arg("headless", ArgType::KeyVal),
+            Err(ArgName::from("headless")),
+            "error is the existing argument"
+        );
+        assert_eq!(parser.known_args.len(), 4, "not registered");
     }
 
-    /// Registering a second argument with the same short name panics, even with a different long name
+    /// Registering a second argument with the same short name gives the existing argument as the error,
+    /// even with a different long name, and doesn't register the new one
     #[test]
-    #[should_panic(expected = "clashes with existing argument")]
-    fn add_arg_short_clash_panics() {
+    fn add_arg_short_clash_errors() {
         let mut parser = parser();
-        parser.add_arg(("colour", 'c'), ArgType::Single);
+
+        assert_eq!(
+            parser.add_arg(("colour", 'c'), ArgType::KeyVal),
+            Err(ArgName::from(("config", 'c'))),
+            "error is the existing argument"
+        );
+        assert_eq!(parser.known_args.len(), 4, "not registered");
+    }
+
+    /// A clash is reported even when the new argument is identical to the existing one
+    #[test]
+    fn add_arg_identical_clash_errors() {
+        let mut parser = parser();
+
+        assert_eq!(
+            parser.add_arg(("name", 'n'), ArgType::KeyVal),
+            Err(ArgName::from(("name", 'n'))),
+            "error is the existing argument"
+        );
+        assert_eq!(parser.known_args.len(), 4, "not registered");
     }
 
     /// Two arguments without short names don't clash with each other
     #[test]
     fn add_arg_without_short_names_no_clash() {
         let mut parser = ArgParser::new();
-        parser.add_arg("first", ArgType::Switch);
-        parser.add_arg("second", ArgType::Switch);
 
+        assert_eq!(parser.add_arg("first", ArgType::Switch), Ok(()), "first");
+        assert_eq!(parser.add_arg("second", ArgType::Switch), Ok(()), "second");
         assert_eq!(parser.known_args.len(), 2, "both registered");
     }
 
@@ -298,8 +332,12 @@ mod test {
     #[test]
     fn add_arg_short_names_case_sensitive() {
         let mut parser = parser();
-        parser.add_arg(("colour", 'C'), ArgType::Single);
 
+        assert_eq!(
+            parser.add_arg(("colour", 'C'), ArgType::KeyVal),
+            Ok(()),
+            "no clash with -c"
+        );
         assert_eq!(parser.known_args.len(), 5, "registered next to -c");
     }
 
@@ -315,17 +353,17 @@ mod test {
         );
         assert_eq!(
             parser.find_arg(KeyName::Long("config")),
-            Some((2, ArgType::Multiple)),
+            Some((2, ArgType::KeyVal)),
             "long name"
         );
         assert_eq!(
             parser.find_arg(KeyName::Short('c')),
-            Some((2, ArgType::Multiple)),
+            Some((2, ArgType::KeyVal)),
             "short name gives the same index as the long name"
         );
         assert_eq!(
             parser.find_arg(KeyName::Short('n')),
-            Some((3, ArgType::Single)),
+            Some((3, ArgType::KeyVal)),
             "short name"
         );
     }

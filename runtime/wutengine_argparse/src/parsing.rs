@@ -67,7 +67,7 @@ fn parse_single_arg(
 ) -> Result<ArgValue, ParseErr> {
     match arg_type {
         ArgType::Switch => parse_single_bool_arg(val, next),
-        ArgType::Single | ArgType::Multiple => parse_single_string_arg(key, val, next),
+        ArgType::KeyVal => parse_single_keyval_arg(key, val, next),
     }
 }
 
@@ -104,7 +104,7 @@ fn parse_single_bool_arg(
     }
 }
 
-fn parse_single_string_arg(
+fn parse_single_keyval_arg(
     key: &KeyName,
     val: Option<OsString>,
     next: &mut Peekable<impl Iterator<Item = OsString>>,

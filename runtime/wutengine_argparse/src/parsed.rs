@@ -554,9 +554,15 @@ mod test {
     #[test]
     fn display() {
         let mut parser = ArgParser::new();
-        parser.add_arg("headless", ArgType::Switch);
-        parser.add_arg(("config", 'c'), ArgType::Multiple);
-        parser.add_arg(("name", 'n'), ArgType::Single);
+        parser
+            .add_arg("headless", ArgType::Switch)
+            .expect("Arg has no clash");
+        parser
+            .add_arg(("config", 'c'), ArgType::KeyVal)
+            .expect("Arg has no clash");
+        parser
+            .add_arg(("name", 'n'), ArgType::KeyVal)
+            .expect("Arg has no clash");
 
         let parsed = parser
             .parse(["-n", "game", "-c", "a=1", "--headless", "-c", "b=2"])
