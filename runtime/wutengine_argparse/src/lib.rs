@@ -91,12 +91,14 @@ impl ArgParser {
     }
 
     /// Parses the given argument set according to the registered arguments
-    /// in this parser. For accepted argument set types, see the implementors of
-    /// [`AsArgSet`]
+    /// in this parser. Before this returns any results, arguments need to be added
+    /// using [`ArgParser::add_arg`]
     pub fn parse(
         &self,
         args: impl IntoIterator<Item = impl Into<OsString>>,
     ) -> Result<Parsed, ParseErrors> {
+        profiling::function_scope!();
+
         let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
 
         parsing::parse_full(self, args)
@@ -130,7 +132,7 @@ impl ParseErrors {
         self.0.push(err);
     }
 
-    /// If true, no errors are presenn
+    /// If true, no errors are present
     const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -171,4 +173,234 @@ pub enum ParseErr {
 }
 
 #[cfg(test)]
-mod test {}
+mod test {
+    use std::ffi::OsString;
+
+    use crate::ArgParser;
+    use crate::ArgType;
+    use crate::KeyName;
+    use crate::ParseErr;
+    use crate::ParseErrors;
+    use crate::Parsed;
+
+    /// Shared test parser. Two switches (one without a short name), a multiple and a single
+    /// argument. Indices: `headless` 0, `verbose` 1, `config` 2, `name` 3
+    pub(crate) fn parser() -> ArgParser {
+        let mut parser = ArgParser::new();
+        parser.add_arg("headless", ArgType::Switch);
+        parser.add_arg(("verbose", 'v'), ArgType::Switch);
+        parser.add_arg(("config", 'c'), ArgType::Multiple);
+        parser.add_arg(("name", 'n'), ArgType::Single);
+        parser
+    }
+
+    /// Parses `args` with [`parser`]
+    pub(crate) fn parse(args: &[&str]) -> Result<Parsed, ParseErrors> {
+        parser().parse(args.iter().copied())
+    }
+
+    /// Parses `args` with [`parser`], expecting it to fail, and returns the errors
+    pub(crate) fn parse_errors(args: &[&str]) -> Vec<ParseErr> {
+        parser()
+            .parse(args.iter().copied())
+            .expect_err("parsing should fail")
+            .0
+    }
+
+    /// Parses `args` with [`parser`], expecting it to succeed
+    pub(crate) fn parse_ok(args: &[&str]) -> Parsed {
+        parse(args).expect("parsing should succeed")
+    }
+
+    /// `prefix` followed by a code unit that isn't valid UTF-8: a `0xFF` byte on Unix, a lone surrogate on Windows
+    #[cfg(unix)]
+    pub(crate) fn with_invalid_utf8(prefix: &str) -> OsString {
+        use std::os::unix::ffi::OsStringExt;
+
+        let mut bytes = prefix.as_bytes().to_vec();
+        bytes.push(0xFF);
+        OsString::from_vec(bytes)
+    }
+
+    /// `prefix` followed by a code unit that isn't valid UTF-8: a `0xFF` byte on Unix, a lone surrogate on Windows
+    #[cfg(windows)]
+    pub(crate) fn with_invalid_utf8(prefix: &str) -> OsString {
+        use std::os::windows::ffi::OsStringExt;
+
+        let mut wide: Vec<u16> = prefix.encode_utf16().collect();
+        wide.push(0xD800);
+        OsString::from_wide(&wide)
+    }
+
+    /// A new parser, and the default one, know no arguments
+    #[test]
+    fn new_and_default_are_empty() {
+        assert!(ArgParser::new().known_args.is_empty(), "new");
+        assert!(ArgParser::default().known_args.is_empty(), "default");
+    }
+
+    /// Registered arguments are kept in registration order, with their types
+    #[test]
+    fn add_arg_keeps_order() {
+        let parser = parser();
+
+        let names: Vec<&str> = parser
+            .known_args
+            .iter()
+            .map(|(name, _)| name.long.as_str())
+            .collect();
+        let types: Vec<ArgType> = parser.known_args.iter().map(|(_, ty)| *ty).collect();
+
+        assert_eq!(
+            names,
+            ["headless", "verbose", "config", "name"],
+            "long names"
+        );
+        assert_eq!(
+            types,
+            [
+                ArgType::Switch,
+                ArgType::Switch,
+                ArgType::Multiple,
+                ArgType::Single
+            ],
+            "types"
+        );
+    }
+
+    /// Registering a second argument with the same long name panics, even with a different type
+    #[test]
+    #[should_panic(expected = "clashes with existing argument")]
+    fn add_arg_long_clash_panics() {
+        let mut parser = parser();
+        parser.add_arg("headless", ArgType::Single);
+    }
+
+    /// Registering a second argument with the same short name panics, even with a different long name
+    #[test]
+    #[should_panic(expected = "clashes with existing argument")]
+    fn add_arg_short_clash_panics() {
+        let mut parser = parser();
+        parser.add_arg(("colour", 'c'), ArgType::Single);
+    }
+
+    /// Two arguments without short names don't clash with each other
+    #[test]
+    fn add_arg_without_short_names_no_clash() {
+        let mut parser = ArgParser::new();
+        parser.add_arg("first", ArgType::Switch);
+        parser.add_arg("second", ArgType::Switch);
+
+        assert_eq!(parser.known_args.len(), 2, "both registered");
+    }
+
+    /// Short names are case sensitive, so `-c` and `-C` don't clash
+    #[test]
+    fn add_arg_short_names_case_sensitive() {
+        let mut parser = parser();
+        parser.add_arg(("colour", 'C'), ArgType::Single);
+
+        assert_eq!(parser.known_args.len(), 5, "registered next to -c");
+    }
+
+    /// `find_arg` finds an argument by its long or its short name, and gives its index and type
+    #[test]
+    fn find_arg_long_and_short() {
+        let parser = parser();
+
+        assert_eq!(
+            parser.find_arg(KeyName::Long("headless")),
+            Some((0, ArgType::Switch)),
+            "long name of an argument without a short name"
+        );
+        assert_eq!(
+            parser.find_arg(KeyName::Long("config")),
+            Some((2, ArgType::Multiple)),
+            "long name"
+        );
+        assert_eq!(
+            parser.find_arg(KeyName::Short('c')),
+            Some((2, ArgType::Multiple)),
+            "short name gives the same index as the long name"
+        );
+        assert_eq!(
+            parser.find_arg(KeyName::Short('n')),
+            Some((3, ArgType::Single)),
+            "short name"
+        );
+    }
+
+    /// `find_arg` gives `None` for unregistered names
+    #[test]
+    fn find_arg_unknown() {
+        let parser = parser();
+
+        assert_eq!(parser.find_arg(KeyName::Long("nope")), None, "unknown long");
+        assert_eq!(parser.find_arg(KeyName::Short('x')), None, "unknown short");
+        assert_eq!(
+            parser.find_arg(KeyName::Short('h')),
+            None,
+            "first letter of an argument without a short name"
+        );
+        assert_eq!(
+            parser.find_arg(KeyName::Long("c")),
+            None,
+            "short name given as a long key"
+        );
+    }
+
+    /// Key names display with their dash prefixes
+    #[test]
+    fn key_name_display() {
+        assert_eq!(KeyName::Long("config").to_string(), "--config", "long");
+        assert_eq!(KeyName::Short('c').to_string(), "-c", "short");
+    }
+
+    /// The error list displays every error on its own line, numbered in order
+    #[test]
+    fn parse_errors_display() {
+        let mut errors = ParseErrors::new();
+        assert!(errors.is_empty(), "new list is empty");
+
+        errors.push(ParseErr::UnknownKey("--nope".to_owned()));
+        errors.push(ParseErr::KeyExpected(OsString::from("value")));
+        assert!(!errors.is_empty(), "list with errors is not empty");
+
+        assert_eq!(
+            errors.to_string(),
+            "0: Unknown argument: --nope\n1: Expected key, got argument: value\n",
+            "display"
+        );
+    }
+
+    /// Every error variant names the offending input in its message
+    #[test]
+    fn parse_err_display() {
+        let cases = [
+            (
+                ParseErr::KeyExpected(OsString::from("value")),
+                "Expected key, got argument: value",
+            ),
+            (
+                ParseErr::UnknownKey("--nope".to_owned()),
+                "Unknown argument: --nope",
+            ),
+            (
+                ParseErr::KeyNonUtf8(OsString::from("--key")),
+                "Key is not valid UTF-8: --key",
+            ),
+            (
+                ParseErr::InvalidBool(OsString::from("maybe")),
+                "Invalid boolean value given: maybe",
+            ),
+            (
+                ParseErr::MissingValue("--name".to_owned()),
+                "Missing value for key: --name",
+            ),
+        ];
+
+        for (err, expected) in cases {
+            assert_eq!(err.to_string(), expected, "display of {err:?}");
+        }
+    }
+}

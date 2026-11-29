@@ -14,8 +14,6 @@ publish.workspace = true
 readme = "README.md"
 
 [dependencies]
-wutengine_log = { workspace = true }
-
 derive_more = { workspace = true, features = ["display", "error"] }
 profiling = { workspace = true }
 

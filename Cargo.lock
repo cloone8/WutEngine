@@ -2580,7 +2580,6 @@ version = "0.7.0"
 dependencies = [
  "derive_more",
  "profiling",
- "wutengine_log",
 ]
 
 [[package]]

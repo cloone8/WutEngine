@@ -26,18 +26,12 @@ impl Parsed {
     /// Creates a new parsed arguments collection, using the given
     /// source parser as the argument name source.
     ///
-    /// `source` and `values` must be the same length, and `values` must
-    /// not contain any empty `Vec`s
+    /// `source` and `values` must be the same length
     pub(crate) fn new(source: &ArgParser, values: Vec<Vec<ArgValue>>) -> Self {
         assert_eq!(
             source.known_args.len(),
             values.len(),
             "Value count mismatch"
-        );
-
-        assert!(
-            values.iter().all(|vals| !vals.is_empty()),
-            "Missing values for some input args"
         );
 
         Self {
@@ -65,10 +59,17 @@ impl Parsed {
     /// If multiple values were given, the _last_ value is returned.
     ///
     /// If the argument was not found, returns [`None`].
+    /// If the argument was found, but no value was given, returns `Some(false)`.
     /// If the argument was not a switch, panics.
     #[must_use]
     pub fn get_switch(&self, long_name: &str) -> Option<bool> {
         let vals = self.find_values_for_name(long_name)?;
+
+        if vals.is_empty() {
+            // No value, but we recognize the argument.
+            // Default to `false`, meaning "switch not given".
+            return Some(false);
+        }
 
         let ArgValue::Bool(b) = vals.last()? else {
             panic!("Non-bool value for switch '{long_name}'");
@@ -106,7 +107,9 @@ impl Parsed {
             return Vec::new();
         };
 
-        assert!(!vals.is_empty(), "Empty value lists not allowed");
+        if vals.is_empty() {
+            return Vec::new();
+        }
 
         let mut out = Vec::with_capacity(vals.len());
 
@@ -263,4 +266,306 @@ impl Display for Parsed {
 }
 
 #[cfg(test)]
-mod test {}
+mod test {
+    use core::num::ParseIntError;
+    use std::ffi::OsStr;
+
+    use crate::ArgParser;
+    use crate::ArgType;
+    use crate::FromParsedArg;
+    use crate::FromParsedArgErr;
+    use crate::test::parse_ok;
+
+    /// A test type parsed from a decimal number
+    #[derive(Debug, PartialEq, Eq)]
+    struct Number(u32);
+
+    impl FromParsedArg for Number {
+        type Error = ParseIntError;
+
+        fn from_str(val: &str) -> Result<Self, FromParsedArgErr<Self::Error>> {
+            val.parse().map(Number).map_err(FromParsedArgErr::Parser)
+        }
+    }
+
+    // ---- Registered arguments that weren't given ----
+
+    /// A registered argument that wasn't given has no value, and parsing still succeeds
+    #[test]
+    fn registered_but_not_given() {
+        let parsed = parse_ok(&["--name", "a"]);
+
+        assert_eq!(parsed.get_switch("headless"), Some(false), "switch");
+        assert_eq!(parsed.get_string("name"), Some("a"), "the given argument");
+        assert_eq!(parsed.get_string_os("config"), None, "multiple, os string");
+        assert_eq!(parsed.get_string("config"), None, "multiple, string");
+        assert!(
+            parsed.get_string_os_multiple("config").is_empty(),
+            "multiple, os strings"
+        );
+        assert!(
+            parsed.get_string_multiple("config").is_empty(),
+            "multiple, strings"
+        );
+        assert_eq!(
+            parsed
+                .get_parsed::<Number>("config")
+                .expect("no value to fail on"),
+            None,
+            "multiple, parsed"
+        );
+        assert!(
+            parsed
+                .get_parsed_multiple::<Number>("config")
+                .expect("no value to fail on")
+                .is_empty(),
+            "multiple, all parsed"
+        );
+    }
+
+    /// A parser without any registered arguments parses an empty argument list
+    #[test]
+    fn no_registered_arguments() {
+        let parsed = ArgParser::new()
+            .parse(Vec::<&str>::new())
+            .expect("nothing to fail on");
+
+        assert_eq!(parsed.get_switch("headless"), None, "nothing registered");
+        assert_eq!(parsed.to_string(), "", "nothing to display");
+    }
+
+    // ---- Lookup by name ----
+
+    /// Getters for names that were never registered give nothing instead of panicking
+    #[test]
+    fn unregistered_names() {
+        let parsed = parse_ok(&["--headless", "-v", "--name", "a", "-c", "x"]);
+
+        assert_eq!(parsed.get_switch("nope"), None, "switch");
+        assert_eq!(parsed.get_string("nope"), None, "string");
+        assert_eq!(parsed.get_string_os("nope"), None, "os string");
+        assert!(parsed.get_string_multiple("nope").is_empty(), "strings");
+        assert!(
+            parsed.get_string_os_multiple("nope").is_empty(),
+            "os strings"
+        );
+        assert_eq!(
+            parsed
+                .get_parsed::<Number>("nope")
+                .expect("no value to fail on"),
+            None,
+            "parsed"
+        );
+        assert!(
+            parsed
+                .get_parsed_multiple::<Number>("nope")
+                .expect("no value to fail on")
+                .is_empty(),
+            "all parsed"
+        );
+    }
+
+    /// Getters look arguments up by their long name only, not by their short name
+    #[test]
+    fn lookup_by_long_name_only() {
+        let parsed = parse_ok(&["-v", "-n", "a", "-c", "x"]);
+
+        assert_eq!(
+            parsed.get_switch("verbose"),
+            Some(true),
+            "switch by long name"
+        );
+        assert_eq!(parsed.get_switch("v"), None, "switch by short name");
+        assert_eq!(parsed.get_string("name"), Some("a"), "single by long name");
+        assert_eq!(parsed.get_string("n"), None, "single by short name");
+        assert!(
+            parsed.get_string_multiple("c").is_empty(),
+            "multiple by short name"
+        );
+    }
+
+    // ---- Values ----
+
+    /// The single getters give the last value, the multiple getters every value in order
+    #[test]
+    fn single_and_multiple_getters() {
+        let parsed = parse_ok(&["-c", "a", "-c", "b", "-c", "c"]);
+
+        assert_eq!(parsed.get_string("config"), Some("c"), "last string");
+        assert_eq!(
+            parsed.get_string_os("config"),
+            Some(OsStr::new("c")),
+            "last os string"
+        );
+        assert_eq!(
+            parsed.get_string_multiple("config"),
+            ["a", "b", "c"],
+            "all strings"
+        );
+        assert_eq!(
+            parsed.get_string_os_multiple("config"),
+            [OsStr::new("a"), OsStr::new("b"), OsStr::new("c")],
+            "all os strings"
+        );
+    }
+
+    /// A value that isn't valid UTF-8 is there as an `OsStr`, but not as a `str`
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn invalid_utf8_values() {
+        let bad = crate::test::with_invalid_utf8("path");
+
+        let parsed = crate::test::parser()
+            .parse([
+                "--name".into(),
+                bad.clone(),
+                "-c".into(),
+                "good".into(),
+                "-c".into(),
+                bad.clone(),
+            ])
+            .expect("valid arguments");
+
+        assert_eq!(
+            parsed.get_string_os("name"),
+            Some(bad.as_os_str()),
+            "os string"
+        );
+        assert_eq!(parsed.get_string("name"), None, "string");
+        assert_eq!(
+            parsed.get_string_os_multiple("config"),
+            [OsStr::new("good"), bad.as_os_str()],
+            "all os strings"
+        );
+        assert_eq!(
+            parsed.get_string_multiple("config"),
+            ["good"],
+            "only the valid UTF-8 strings"
+        );
+        assert!(
+            matches!(
+                parsed.get_parsed::<Number>("name"),
+                Err(FromParsedArgErr::NeedsUtf8)
+            ),
+            "parsing needs UTF-8"
+        );
+    }
+
+    // ---- Type mismatches ----
+
+    /// Asking for a switch's value as a string panics
+    #[test]
+    #[should_panic(expected = "Non-string value for arg 'headless'")]
+    fn string_of_switch_panics() {
+        _ = parse_ok(&["--headless"]).get_string("headless");
+    }
+
+    /// Asking for a string argument's value as a switch panics
+    #[test]
+    #[should_panic(expected = "Non-bool value for switch 'name'")]
+    fn switch_of_string_panics() {
+        _ = parse_ok(&["--name", "a"]).get_switch("name");
+    }
+
+    /// Asking for all of a switch's values as strings panics
+    #[test]
+    #[should_panic(expected = "Non-string value for arg 'verbose'")]
+    fn strings_of_switch_panics() {
+        _ = parse_ok(&["-v", "-v"]).get_string_multiple("verbose");
+    }
+
+    // ---- FromParsedArg ----
+
+    /// `get_parsed` parses the last value with the type's `from_str`
+    #[test]
+    fn get_parsed() {
+        let parsed = parse_ok(&["--name", "12", "--name", "34"]);
+
+        assert_eq!(
+            parsed.get_parsed::<Number>("name").expect("valid number"),
+            Some(Number(34)),
+            "last value"
+        );
+    }
+
+    /// `get_parsed` passes the type's own parse error on
+    #[test]
+    fn get_parsed_error() {
+        let parsed = parse_ok(&["--name", "twelve"]);
+
+        assert!(
+            matches!(
+                parsed.get_parsed::<Number>("name"),
+                Err(FromParsedArgErr::Parser(_))
+            ),
+            "parse error"
+        );
+    }
+
+    /// `get_parsed_multiple` parses every value in order
+    #[test]
+    fn get_parsed_multiple() {
+        let parsed = parse_ok(&["-c", "1", "-c", "2", "--config=3"]);
+
+        assert_eq!(
+            parsed
+                .get_parsed_multiple::<Number>("config")
+                .expect("valid numbers"),
+            [Number(1), Number(2), Number(3)],
+            "all values"
+        );
+    }
+
+    /// `get_parsed_multiple` fails if any one value fails to parse
+    #[test]
+    fn get_parsed_multiple_error() {
+        let parsed = parse_ok(&["-c", "1", "-c", "two", "-c", "3"]);
+
+        assert!(
+            matches!(
+                parsed.get_parsed_multiple::<Number>("config"),
+                Err(FromParsedArgErr::Parser(_))
+            ),
+            "parse error"
+        );
+    }
+
+    /// The error displays the custom error's message, or the UTF-8 requirement
+    #[test]
+    fn from_parsed_arg_err_display() {
+        let parse_err = "x".parse::<u32>().expect_err("not a number");
+        let expected = parse_err.to_string();
+
+        assert_eq!(
+            FromParsedArgErr::Parser(parse_err).to_string(),
+            expected,
+            "custom error"
+        );
+        assert_eq!(
+            FromParsedArgErr::<ParseIntError>::NeedsUtf8.to_string(),
+            "The arg parser does not support non-utf8 input",
+            "UTF-8 needed"
+        );
+    }
+
+    // ---- Display ----
+
+    /// Display lists one line per value, in registration order, then command-line order within one argument
+    #[test]
+    fn display() {
+        let mut parser = ArgParser::new();
+        parser.add_arg("headless", ArgType::Switch);
+        parser.add_arg(("config", 'c'), ArgType::Multiple);
+        parser.add_arg(("name", 'n'), ArgType::Single);
+
+        let parsed = parser
+            .parse(["-n", "game", "-c", "a=1", "--headless", "-c", "b=2"])
+            .expect("valid arguments");
+
+        assert_eq!(
+            parsed.to_string(),
+            "--headless: true\n--config/-c: a=1\n--config/-c: b=2\n--name/-n: game\n",
+            "display"
+        );
+    }
+}

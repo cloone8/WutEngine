@@ -109,6 +109,7 @@ pub fn is_valid_short_name(short: char) -> bool {
 #[cfg(test)]
 mod test {
     use crate::ArgName;
+    use crate::KeyName;
     use crate::arg_name::is_valid_short_name;
     use crate::is_valid_long_name;
 
@@ -161,5 +162,136 @@ mod test {
         assert!(!is_valid_long_name("___headless"));
         assert!(!is_valid_long_name("5headless"));
         assert!(!is_valid_long_name("++headless"));
+    }
+
+    /// Long names are lowercase only, may not be empty and may not contain whitespace or other punctuation
+    #[test]
+    fn long_names_rejected_characters() {
+        assert!(!is_valid_long_name(""), "empty");
+        assert!(!is_valid_long_name("Headless"), "uppercase first letter");
+        assert!(!is_valid_long_name("headLess"), "uppercase later letter");
+        assert!(!is_valid_long_name("head less"), "inner space");
+        assert!(!is_valid_long_name("head.less"), "dot");
+        assert!(!is_valid_long_name("head=less"), "equals sign");
+        assert!(!is_valid_long_name("hëadless"), "non-ASCII letter");
+    }
+
+    /// Short names outside ASCII are rejected, as are digits
+    #[test]
+    fn short_names_rejected_non_ascii_and_digits() {
+        assert!(!is_valid_short_name('ë'), "non-ASCII letter");
+        assert!(!is_valid_short_name('1'), "digit");
+        assert!(!is_valid_short_name('='), "equals sign");
+    }
+
+    /// `ArgName::new` returns `None` for an invalid long or short name, and a name for valid ones
+    #[test]
+    fn new_validates_both_names() {
+        assert!(
+            ArgName::new("config", Some('c')).is_some(),
+            "valid long and short"
+        );
+        assert!(
+            ArgName::new("config", None).is_some(),
+            "valid long, no short"
+        );
+        assert!(ArgName::new("Config", Some('c')).is_none(), "invalid long");
+        assert!(ArgName::new("config", Some('-')).is_none(), "invalid short");
+        assert!(
+            ArgName::new("   ", None).is_none(),
+            "whitespace only long name"
+        );
+    }
+
+    /// The `From` conversions build the same name as `ArgName::new`
+    #[test]
+    fn from_conversions_match_new() {
+        assert_eq!(
+            ArgName::from("headless"),
+            ArgName::new("headless", None).unwrap(),
+            "from &str"
+        );
+        assert_eq!(
+            ArgName::from(("config", 'c')),
+            ArgName::new("config", Some('c')).unwrap(),
+            "from (&str, char)"
+        );
+        assert_eq!(
+            ArgName::from(("config", Some('c'))),
+            ArgName::new("config", Some('c')).unwrap(),
+            "from (&str, Some(char))"
+        );
+        assert_eq!(
+            ArgName::from(("config", None)),
+            ArgName::new("config", None).unwrap(),
+            "from (&str, None)"
+        );
+    }
+
+    /// Converting an invalid long name with `From` panics
+    #[test]
+    #[should_panic(expected = "Invalid argument long name")]
+    fn from_str_invalid_panics() {
+        _ = ArgName::from("Not valid");
+    }
+
+    /// Converting an invalid short name with `From` panics
+    #[test]
+    #[should_panic(expected = "Invalid argument name")]
+    fn from_tuple_invalid_short_panics() {
+        _ = ArgName::from(("config", '!'));
+    }
+
+    /// The display form shows the prefixed long name, and the short name if there is one
+    #[test]
+    fn display() {
+        assert_eq!(
+            ArgName::from("headless").to_string(),
+            "--headless",
+            "long name only"
+        );
+        assert_eq!(
+            ArgName::from(("config", 'c')).to_string(),
+            "--config/-c",
+            "long and short name"
+        );
+    }
+
+    /// A long key matches only the exact long name, and a short key only the exact short name
+    #[test]
+    fn key_matches() {
+        let with_short = ArgName::from(("config", 'c'));
+        let without_short = ArgName::from("headless");
+
+        assert!(
+            with_short.key_matches(KeyName::Long("config")),
+            "own long name"
+        );
+        assert!(
+            with_short.key_matches(KeyName::Short('c')),
+            "own short name"
+        );
+
+        assert!(
+            !with_short.key_matches(KeyName::Long("conf")),
+            "prefix of long name"
+        );
+        assert!(
+            !with_short.key_matches(KeyName::Long("configs")),
+            "longer long name"
+        );
+        assert!(
+            !with_short.key_matches(KeyName::Long("c")),
+            "short name given as long key"
+        );
+        assert!(
+            !with_short.key_matches(KeyName::Short('C')),
+            "short names are case sensitive"
+        );
+
+        assert!(
+            !without_short.key_matches(KeyName::Short('h')),
+            "no short name, so no short key matches"
+        );
     }
 }
