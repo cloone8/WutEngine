@@ -208,11 +208,14 @@ Representation:
   photo mode). The two are independent: unpausing during scale 0 returns to scale 0. Why: the code that froze time must
   keep running to restore it; if scale 0 paused, a hitstop's real-time wait would never settle.
 - **Pause, time scale and the fixed step are set and read through `time`, from any thread.** A change is a request
-  applied at the start of the next frame; reading returns the last value set. Within one frame the last write wins, in
-  no defined order between parallel systems. Why: systems running in parallel can pause or change the scale or the
-  step, while `time()` and `delta()` stay the same for the whole frame. A negative, infinite or NaN time scale is
-  misuse ([Error handling](errors.md)): it is logged and not applied, and the previous scale stays. The fixed step is
-  set as a step length; zero is misuse in the same way.
+  applied at the start of the next frame. Reading returns the value in effect this frame, not the last value set
+  (`fixed_delta()` too, as a clock). Within one frame the last write wins, in no defined order between parallel
+  systems. Why: systems running in parallel can pause or change the scale or the step, while `time()` and `delta()`
+  stay the same for the whole frame, and `fixed_delta()` stays the step the fixed update ran with, so the
+  interpolation factor holds. Reads see the frame's values, so parallel systems agree whatever order they run in, and
+  two toggles in one frame (`set_paused(!is_paused())`) both set the same value instead of cancelling out. A negative,
+  infinite or NaN time scale is misuse ([Error handling](errors.md)): it is logged and not applied, and the previous
+  scale stays. The fixed step is set as a step length; zero is misuse in the same way.
 - **Timers and waits** use game time by default, with real-time variants, and don't settle while their entity is
   paused (real time keeps counting for the real-time variant). Their API: [Script API](../scripting/api.md).
 - **The web:** browsers pause `requestAnimationFrame` in background tabs; on return the game delta is clamped, and

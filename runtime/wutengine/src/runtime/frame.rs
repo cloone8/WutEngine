@@ -23,8 +23,6 @@ cfg_select! {
 #[derive(Debug)]
 pub(super) struct FrameState {
     clock_start: Instant,
-    time_scale: f64,
-    paused: bool,
     nominal_frame_time_nanos: u64,
 }
 
@@ -44,8 +42,6 @@ impl FrameState {
             clock_start: Instant::now(),
             nominal_frame_time_nanos: u64::try_from(nominal_frame_time.as_nanos())
                 .expect("Nominal frame time too large"),
-            time_scale: 1.0,
-            paused: false,
         }
     }
 }
@@ -83,10 +79,19 @@ impl FrameState {
 
         let cur_clock = Instant::now();
 
-        let (real_time, game_delta) = self.compute_times(cur_clock, frame_type);
+        let real_timestamp_nanos =
+            u64::try_from(cur_clock.duration_since(self.clock_start).as_nanos())
+                .expect("Real time overflow");
 
-        // Updates all non-fixed timers so they become visible to callers
-        time::begin_frame(real_time, game_delta);
+        let override_base_delta = if frame_type == FrameType::AfterIdle || time::frame_num() == 0 {
+            hint::cold_path();
+            Some(self.nominal_frame_time_nanos)
+        } else {
+            None
+        };
+
+        // Updates all timers so they become visible to callers
+        time::begin_frame(real_timestamp_nanos, override_base_delta);
     }
 
     fn fixed_update() {
@@ -153,45 +158,5 @@ impl FrameState {
                 render::render();
             }
         }
-    }
-
-    /// Returns `(real_time, game_delta)`
-    fn compute_times(&self, clock_now: Instant, frame_type: FrameType) -> (u64, u64) {
-        // Compute real times
-        let real_time = u64::try_from(clock_now.duration_since(self.clock_start).as_nanos())
-            .expect("Real time overflow");
-
-        let prev_real_time = time::unscaled_time_nanos();
-        let real_delta = real_time - prev_real_time;
-
-        // Compute game times
-        let game_delta = self.compute_game_delta(real_delta, time::frame_num() == 0, frame_type);
-
-        (real_time, game_delta)
-    }
-
-    fn compute_game_delta(
-        &self,
-        real_delta: u64,
-        is_first_frame: bool,
-        frame_type: FrameType,
-    ) -> u64 {
-        const MAX_DELTA_NANOS: u64 = 250_000_000; // 0.25s
-
-        if self.paused {
-            return 0;
-        }
-
-        let base_delta = if frame_type == FrameType::AfterIdle || is_first_frame {
-            // Only for after-idle frames and the first frame
-            hint::cold_path();
-
-            self.nominal_frame_time_nanos
-        } else {
-            // Default path
-            u64::min(real_delta, MAX_DELTA_NANOS) //TODO: Make configurable, maybe?
-        };
-
-        ((base_delta as f64) * self.time_scale).round() as u64
     }
 }

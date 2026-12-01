@@ -107,7 +107,7 @@ pub(crate) fn run(
     // Start the window manager
     window::init();
 
-    time::set_fixed_delta(Duration::from_secs_f64(1.0 / 60.0).as_nanos() as u64); // TODO: Make configurable
+    time::set_fixed_delta(Duration::from_secs_f64(1.0 / 60.0)); // TODO: Make configurable
 
     #[cfg(feature = "interactive")]
     if !is_headless() {
