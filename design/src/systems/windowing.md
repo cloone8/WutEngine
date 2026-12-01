@@ -41,6 +41,12 @@ the window settings in the configuration. The engine decides only what game code
   running in parallel read window state safely, and a value never changes in the middle of a phase.
 - **`Window::create`'s settings default to a windowed window,** with an optional minimum and maximum size. Why: a
   fullscreen default forces every tool window to override it.
+- **The window's clear colour is set on the handle, not in its settings:** a setter and a getter, like the other
+  setters (queued, applied at the next frame start, read from the snapshot). It is the window's colour as a render
+  target, filling it before its cameras draw and showing where none does ([Input and camera](input_camera.md)); a
+  linear `Color`, alpha ignored, black by default. Why not in `WindowSettings`: those are the OS window's settings and
+  also the configuration's window section, which players can override, while the clear colour is the game's choice;
+  render textures, targets too, get the same property.
 - **Where a platform has one window** (Android, the web, and iOS for now), creating a second fails: its state becomes
   failed and `ready()` completes with the error. On the web the window is the page's canvas, given by the page or
   appended. Kept possible: several canvases on one page,
