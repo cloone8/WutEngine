@@ -164,8 +164,8 @@ state (last opened scene, window layout) in an ignored folder of the project.
 ## Locking
 
 Locks exist for a game built around a value the engine lets players change (a fixed low internal resolution, a fixed
-step tuned for physics), and for values that exist in release builds but players shouldn't touch (time scale,
-gravity). Server-enforced values in multiplayer are their networked form later.
+step tuned for physics), and for values that exist in release builds but players shouldn't touch (gravity).
+Server-enforced values in multiplayer are their networked form later.
 
 - **Locks are declared in code only,** in the entry point with the registrations, so they hold from the first moment.
   Why: the resolved config ships as a plain file next to the game, so a lock in it could be removed by anyone;

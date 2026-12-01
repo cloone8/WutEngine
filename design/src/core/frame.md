@@ -182,10 +182,13 @@ Representation:
   displays and most engines; frame-time snapping removes most of the two-steps-or-none jitter on 60 Hz displays.
 - **Both deltas come from one measurement, from a monotonic clock at frame start** (`web-time` on the web). The real
   delta is the measured delta; **the game delta is clamped to 0.25 s,** then scaled, and zero while paused. The clamp
-  is the only spiral-of-death limit, with no separate step cap: it bounds the fixed steps per frame (15 at 60 Hz), and
-  time beyond it is dropped, so an overloaded game slows down rather than running away, and game time falls behind
-  real time for good. Why: a hitch, breakpoint or loading pause then doesn't trigger a burst of fixed steps. Kept
-  possible: a step cap as a setting if responsiveness under overload turns out to matter.
+  is the only spiral-of-death limit, with no separate step cap: it bounds the fixed steps per frame (15 × the time
+  scale at 60 Hz), and time beyond it is dropped, so an overloaded game slows down rather than running away, and game
+  time falls behind real time for good. Why: a hitch, breakpoint or loading pause then doesn't trigger a burst of
+  fixed steps. The bound grows with the time scale, since the clamp comes before scaling: a high scale under load runs
+  that many more steps per frame. Why not clamp after scaling: the game would slow down at high scales on any frame
+  longer than 0.25 s over the scale. Kept possible: a step cap as a setting if responsiveness under overload turns out
+  to matter.
 - **The clamp and the nominal-frame rules (the first frame, after an idle wait) apply to game time only.** Why: they
   protect the fixed-step accumulator, which game time feeds; real time feeds no catch-up steps, and a real-time wait
   must settle after its wall-clock time.
@@ -199,6 +202,17 @@ Representation:
   for menus and pause screens; Rust systems declare it at registration. The development tools' pause is separate and
   freezes all game logic, "runs while paused" included. Why: with time scale 0, scripts keep running with a zero delta,
   so every gameplay script needs its own pause check.
+- **Time scale 0 is allowed and only stops the clock:** game time stops and no fixed steps run, but game code keeps
+  running with a zero delta. Pause takes the player out of the game (a pause menu, focus lost); scale 0 is a moment
+  inside gameplay that gameplay code starts and ends (hitstop, a slow-motion ramp down to 0, a time-stop mechanic or
+  photo mode). The two are independent: unpausing during scale 0 returns to scale 0. Why: the code that froze time must
+  keep running to restore it; if scale 0 paused, a hitstop's real-time wait would never settle.
+- **Pause, time scale and the fixed step are set and read through `time`, from any thread.** A change is a request
+  applied at the start of the next frame; reading returns the last value set. Within one frame the last write wins, in
+  no defined order between parallel systems. Why: systems running in parallel can pause or change the scale or the
+  step, while `time()` and `delta()` stay the same for the whole frame. A negative, infinite or NaN time scale is
+  misuse ([Error handling](errors.md)): it is logged and not applied, and the previous scale stays. The fixed step is
+  set as a step length; zero is misuse in the same way.
 - **Timers and waits** use game time by default, with real-time variants, and don't settle while their entity is
   paused (real time keeps counting for the real-time variant). Their API: [Script API](../scripting/api.md).
 - **The web:** browsers pause `requestAnimationFrame` in background tabs; on return the game delta is clamped, and
