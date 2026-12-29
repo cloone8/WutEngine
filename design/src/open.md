@@ -52,6 +52,10 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
 - **Verify (step 3):** frame pacing on Windows and Linux (X11 and Wayland), including whether a frame cap paces better
   there, and whether the cap paces evenly with `WaitUntil` alone or needs a short sleep in the frame handler
   (and then how early to wake, from the measured delays) ([Time and the frame](core/frame.md)).
+- **Implementation (step 3):** keep frames running during Windows' modal resize and move loops, with and without a
+  frame cap. Redraws are only requested in `about_to_wait`, which winit doesn't reach there, so the game likely
+  freezes during a drag. To start: also request due redraws after move and resize events, then check a drag that is
+  held still ([Time and the frame](core/frame.md)).
 - **Implementation:** for the job system ([Jobs and async](core/jobs.md)):
   - the executor, pool layout and thread counts, affinity and the I/O thread count;
   - the main-thread time slice (length and split), the batch cut-off value and the queue design;

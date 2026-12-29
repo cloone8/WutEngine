@@ -61,7 +61,7 @@ impl HeadlessApp {
         profiling::finish_frame!(); // So we can track the entire startup as a single "frame"
 
         while !runtime::should_quit() {
-            self.frame_limiter.run_frame_at(SysInstant::now());
+            self.frame_limiter.will_run_frame_at(SysInstant::now());
 
             self.main_thread_executor.run_ready(Waker::noop());
 

@@ -13,6 +13,7 @@ use winit::event::DeviceId;
 use winit::event::StartCause;
 use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
+use winit::event_loop::ControlFlow;
 use winit::event_loop::EventLoopProxy;
 use winit::window::Window as WinitWindow;
 use winit::window::WindowAttributes;
@@ -22,10 +23,12 @@ use wutengine_renderer::surfaces;
 use wutengine_renderer::surfaces::SurfaceId;
 use wutengine_renderer::surfaces::SurfaceType;
 
+use crate::SysInstant;
 use crate::log;
 use crate::runtime;
 use crate::runtime::exit_now;
 use crate::runtime::frame::FrameState;
+use crate::runtime::frame::limiter::FrameLimiter;
 use crate::runtime::hooks;
 use crate::time;
 use crate::window;
@@ -54,6 +57,9 @@ pub(crate) struct WutEngineApp {
     /// The waker given to the executor
     executor_signal: OnceCell<Waker>,
 
+    /// The frame pacer/limiter, if any
+    frame_limiter: Option<FrameLimiter>,
+
     /// Whether we are currently allowed to create/have surfaces
     surfaces_allowed: bool,
 
@@ -69,6 +75,7 @@ impl WutEngineApp {
             native_windows: HashMap::default(),
             main_thread_executor: ThreadLocalExecutor::new(),
             executor_signal: OnceCell::new(),
+            frame_limiter: Some(FrameLimiter::new(120.0)), //TODO: Limit to 120fps for testing only
             surfaces_allowed: false,
             ran_frame: false,
         }
@@ -191,7 +198,19 @@ impl ApplicationHandler for WutEngineApp {
 
         // Both starts the first frame, and requests redraws for any new windows
         // and windows whose stale redraw requests were dropped
-        self.request_redraws(time::frame_num());
+        if let Some(limiter) = &self.frame_limiter {
+            let now = SysInstant::now();
+            let next_due = limiter.next_due(now);
+
+            if next_due == now {
+                event_loop.set_control_flow(ControlFlow::Wait);
+                self.request_redraws(time::frame_num());
+            } else {
+                event_loop.set_control_flow(ControlFlow::WaitUntil(next_due));
+            }
+        } else {
+            self.request_redraws(time::frame_num());
+        }
 
         // Run the async executor
         self.main_thread_executor.run_ready(

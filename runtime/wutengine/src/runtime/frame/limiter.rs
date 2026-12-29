@@ -37,6 +37,16 @@ impl FrameLimiter {
         self.next_due(now).duration_since(now)
     }
 
+    /// Returns whether a frame is due given that the current time is `now`.
+    /// Shorthand for `self.next_due(now) == now`
+    #[cfg_attr(
+        not(feature = "interactive"),
+        expect(unused, reason = "Not used by headless")
+    )]
+    pub(crate) fn is_due(&self, now: SysInstant) -> bool {
+        self.next_due(now) == now
+    }
+
     /// Returns when the next frame is supposed to start
     pub(crate) fn next_due(&self, now: SysInstant) -> SysInstant {
         let Some(next) = self.next else {
@@ -50,7 +60,7 @@ impl FrameLimiter {
 
     /// Notifies the limiter that a frame was run at `now`.
     /// Returns the instant when the next frame should start running.
-    pub(crate) fn run_frame_at(&mut self, now: SysInstant) -> SysInstant {
+    pub(crate) fn will_run_frame_at(&mut self, now: SysInstant) -> SysInstant {
         // The next frame should be run either at the current deadline + the interval,
         // or when there's no current deadline, at the current frame + the interval
         let next = self
@@ -107,7 +117,7 @@ mod test {
         start_ms: u64,
         expected_ms: u64,
     ) {
-        let next_due = limiter.run_frame_at(base + Duration::from_millis(start_ms));
+        let next_due = limiter.will_run_frame_at(base + Duration::from_millis(start_ms));
 
         assert_eq!(
             Duration::from_millis(expected_ms),

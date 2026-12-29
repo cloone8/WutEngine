@@ -1,6 +1,7 @@
 use winit::event::WindowEvent;
 use wutengine_renderer::surfaces;
 
+use crate::SysInstant;
 use crate::log;
 use crate::runtime::driver::winit::AppPhase;
 use crate::runtime::driver::winit::WindowData;
@@ -107,10 +108,23 @@ impl WutEngineApp {
         };
 
         if should_run_frame && let AppPhase::Running { frame_state } = &mut self.phase {
+            if let Some(limiter) = &mut self.frame_limiter {
+                let now = SysInstant::now();
+
+                if !limiter.is_due(now) {
+                    // If we don't have a frame due, we've probably been woken by an OS redraw event
+                    // that we can ignore.
+                    return;
+                }
+
+                limiter.will_run_frame_at(now);
+            }
+
             let windows = gather_window_surfaces(self.native_windows.iter());
+
             frame_state.run_frame(FrameType::Continuous, &windows);
+
             self.ran_frame = true;
-            self.request_redraws(time::frame_num());
         }
     }
 
