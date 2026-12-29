@@ -50,7 +50,8 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
 - **Implementation (step 3):** watch the 60 Hz fixed rate during implementation ([Time and the
   frame](core/frame.md)).
 - **Verify (step 3):** frame pacing on Windows and Linux (X11 and Wayland), including whether a frame cap paces better
-  there ([Time and the frame](core/frame.md)).
+  there, and whether the cap paces evenly with `WaitUntil` alone or needs a short sleep in the frame handler
+  (and then how early to wake, from the measured delays) ([Time and the frame](core/frame.md)).
 - **Implementation:** for the job system ([Jobs and async](core/jobs.md)):
   - the executor, pool layout and thread counts, affinity and the I/O thread count;
   - the main-thread time slice (length and split), the batch cut-off value and the queue design;

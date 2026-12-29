@@ -106,9 +106,12 @@ anti-goal is magic (parameter injection, macros), and explicit declarations avoi
   at the end cut input-to-present latency from about 8 ms to under 0.5 ms in a measurement at identical pacing.
   - **Vsync on:** acquire the next swapchain image at the end of frame N and hold it into frame N+1; the display wait
     happens there. A resize drops the held image before reconfiguring and acquires again at frame start.
-  - **Frame cap or vsync off:** the event loop wakes about 2 ms before the deadline (`WaitUntil`) and delivers input,
-    then the frame handler sleeps out the rest before the frame runs. Input arriving in that last stretch goes to the
-    next frame.
+  - **Frame cap:** the event loop waits until the deadline (`WaitUntil`), delivers input, and only then requests the
+    redraws that run the frame. Why no sleep in the frame handler: input arriving during it would go to the next
+    frame, and winit's wait already uses high-resolution timers on Linux and Windows. If measuring shows that this
+    can't pace evenly, the loop wakes slightly early instead and the frame handler sleeps out the rest. How early
+    comes from the same measurements, as small as they allow, since it makes input that much older on average
+    ([Open questions](../open.md)).
   - **Web:** the browser's animation frame already gives "wait, then events, then frame"; nothing blocks.
 - **The frame runs in `RedrawRequested`,** so it keeps working during Windows' modal resize and move loops.
   **Simulation runs once per frame, however many windows there are; each window renders.** A frame isn't a loop

@@ -2,24 +2,24 @@
 
 use core::assert_matches;
 use core::task::Waker;
-use core::time::Duration;
 use std::thread;
-use std::time::Instant;
 
 use wutengine_executor::ThreadLocalExecutor;
 
+use crate::SysInstant;
 use crate::runtime;
 use crate::runtime::exit_now;
 use crate::runtime::frame::FrameState;
 use crate::runtime::frame::FrameTargets;
 use crate::runtime::frame::FrameType;
+use crate::runtime::frame::limiter::FrameLimiter;
 use crate::runtime::hooks;
 
 mod init;
 
 #[derive(Debug)]
 pub(crate) struct HeadlessApp {
-    tick_interval: Duration,
+    frame_limiter: FrameLimiter,
     main_thread_executor: ThreadLocalExecutor,
     phase: AppPhase,
 }
@@ -36,15 +36,8 @@ enum AppPhase {
 impl HeadlessApp {
     /// Creates a new headless runner, running `tick_rate` game updates per second
     pub(crate) fn new(tick_rate: f64) -> Self {
-        assert!(
-            tick_rate.is_normal() && tick_rate.is_sign_positive(),
-            "Invalid tickrate given"
-        );
-
-        let tick_interval = Duration::from_secs_f64(1.0 / tick_rate);
-
         Self {
-            tick_interval,
+            frame_limiter: FrameLimiter::new(tick_rate),
             main_thread_executor: ThreadLocalExecutor::new(),
             phase: AppPhase::NotStarted,
         }
@@ -63,15 +56,13 @@ impl HeadlessApp {
         hooks::run_started_hooks();
 
         // Start running the frames/ticks
-        self.phase = AppPhase::Running(FrameState::new(self.tick_interval));
-
-        // The first frame runs right away. Each next deadline is the previous one plus the
-        // interval, so sleep overshoot doesn't add up over frames
-        let mut next_tick = Instant::now();
+        self.phase = AppPhase::Running(FrameState::new(self.frame_limiter.interval));
 
         profiling::finish_frame!(); // So we can track the entire startup as a single "frame"
 
         while !runtime::should_quit() {
+            self.frame_limiter.run_frame_at(SysInstant::now());
+
             self.main_thread_executor.run_ready(Waker::noop());
 
             let AppPhase::Running(frame_state) = &mut self.phase else {
@@ -82,20 +73,12 @@ impl HeadlessApp {
 
             profiling::finish_frame!();
 
-            next_tick = next_tick
-                .checked_add(self.tick_interval)
-                .expect("Invalid next tick");
+            let now_after_frame = SysInstant::now();
 
-            let now = Instant::now();
+            let time_until_next_frame = self.frame_limiter.time_until_next_frame(now_after_frame);
 
-            if let Some(remaining) = next_tick.checked_duration_since(now) {
-                if !remaining.is_zero() {
-                    thread::sleep(remaining);
-                }
-            } else if now.duration_since(next_tick) > self.tick_interval {
-                // More than one interval late: re-anchor to now instead of running a burst of
-                // frames to catch up. The game delta's clamp already limits catch-up fixed steps
-                next_tick = now;
+            if !time_until_next_frame.is_zero() {
+                thread::sleep(time_until_next_frame);
             }
         }
 

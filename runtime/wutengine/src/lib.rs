@@ -15,6 +15,17 @@ pub mod args;
 #[doc(inline)]
 pub use wutengine_math as math;
 
+cfg_select! {
+    target_arch = "wasm32" => {
+        /// Alias to the proper `Instant` type depending on the target platform
+        pub(crate) type SysInstant = web_time::Instant;
+    }
+    _ => {
+        /// Alias to the proper `Instant` type depending on the target platform
+        pub(crate) type SysInstant = std::time::Instant;
+    }
+}
+
 mod build_config_checks {
     //! Build config checks. Should not contain logic
 

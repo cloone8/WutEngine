@@ -11,6 +11,7 @@ use wutengine_renderer::surfaces;
 use wutengine_renderer::surfaces::SurfaceId;
 use wutengine_sync::thread_context;
 
+use crate::SysInstant;
 use crate::log;
 use crate::runtime::hooks;
 use crate::time;
@@ -18,18 +19,11 @@ use crate::window;
 #[cfg(feature = "interactive")]
 use crate::window::Window;
 
-cfg_select! {
-    target_arch = "wasm32" => {
-        use web_time::Instant;
-    }
-    _ => {
-        use std::time::Instant;
-    }
-}
+pub(crate) mod limiter;
 
 #[derive(Debug)]
 pub(super) struct FrameState {
-    clock_start: Instant,
+    clock_start: SysInstant,
     nominal_frame_time_nanos: u64,
 }
 
@@ -46,7 +40,7 @@ pub(super) enum FrameType {
 impl FrameState {
     pub(super) fn new(nominal_frame_time: Duration) -> Self {
         Self {
-            clock_start: Instant::now(),
+            clock_start: SysInstant::now(),
             nominal_frame_time_nanos: u64::try_from(nominal_frame_time.as_nanos())
                 .expect("Nominal frame time too large"),
         }
@@ -84,7 +78,7 @@ impl FrameState {
     fn prepare_frame(&self, frame_type: FrameType) {
         profiling::function_scope!();
 
-        let cur_clock = Instant::now();
+        let cur_clock = SysInstant::now();
 
         let real_timestamp_nanos =
             u64::try_from(cur_clock.duration_since(self.clock_start).as_nanos())
