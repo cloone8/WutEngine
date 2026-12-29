@@ -1,4 +1,5 @@
-//! Window: A tiny demo that opens a window with a pulsing clear color, and logs the update rates
+//! Window: A tiny demo that opens a window with a pulsing clear color, and logs the update rates.
+//! Cycles through pausing and different time scales, which show in both the pulse and the fixed step rate
 
 use core::f64::consts::TAU;
 
@@ -16,11 +17,45 @@ fn main() {
     let mut frame_num = 0;
     let mut time_nanos = 0;
     let mut fixed_steps = 0;
+    let mut time_phase = 0;
 
     runtime::hooks::register_on_frame_hook(move || {
+        cycle_time_phases(&mut time_phase);
         pulse_clear_color();
         log_frame(&mut frame_num, &mut time_nanos, &mut fixed_steps);
     });
+}
+
+/// Switches between normal time, paused, half speed and double speed, a few seconds each.
+///
+/// Follows the real time. The game time stops while paused, so the demo would never unpause
+fn cycle_time_phases(prev_phase: &mut usize) {
+    /// The length of each phase, in seconds of real time
+    const PHASE_LENGTH: f64 = 5.0;
+
+    /// The name, pause state and time scale of each phase. The first is how the engine starts
+    const PHASES: [(&str, bool, f64); 4] = [
+        ("normal", false, 1.0),
+        ("paused", true, 1.0),
+        ("half speed", false, 0.5),
+        ("double speed", false, 2.0),
+    ];
+
+    let phase = (time::unscaled_time() / PHASE_LENGTH) as usize % PHASES.len();
+
+    if phase == *prev_phase {
+        return;
+    }
+
+    *prev_phase = phase;
+
+    let (name, paused, time_scale) = PHASES[phase];
+
+    log::info!("Switching time to: {name}");
+
+    // Both take effect at the start of the next frame
+    time::set_paused(paused);
+    time::set_time_scale(time_scale);
 }
 
 /// Fades the clear color of the main window from black to blue and back.
