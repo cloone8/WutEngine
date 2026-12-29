@@ -5,6 +5,7 @@ use core::time::Duration;
 
 #[cfg(feature = "interactive")]
 use wutengine_renderer::render;
+#[cfg(feature = "interactive")]
 use wutengine_renderer::surfaces;
 #[cfg(feature = "interactive")]
 use wutengine_renderer::surfaces::SurfaceId;
@@ -14,6 +15,7 @@ use crate::log;
 use crate::runtime::hooks;
 use crate::time;
 use crate::window;
+#[cfg(feature = "interactive")]
 use crate::window::Window;
 
 cfg_select! {
@@ -154,6 +156,12 @@ impl FrameState {
     fn prepare_render(targets: &FrameTargets) {
         profiling::function_scope!();
 
+        #[cfg(not(feature = "interactive"))]
+        {
+            _ = targets;
+        }
+
+        #[cfg(feature = "interactive")]
         targets.for_each_target(|window, surface| {
             surfaces::change_surface_clear_color(surface, window.clear_color());
         });
@@ -189,17 +197,10 @@ impl FrameTargets {
         }
     }
 
+    #[cfg(feature = "interactive")]
     fn for_each_target(&self, f: impl Fn(Window, SurfaceId)) {
-        cfg_select! {
-            feature = "interactive" => {
-                for (window, surface) in &self.surfaces {
-                    f(*window, *surface);
-                }
-            }
-            _ => {
-                _ = self;
-                _ = f;
-            }
+        for (window, surface) in &self.surfaces {
+            f(*window, *surface);
         }
     }
 }
