@@ -42,6 +42,12 @@ impl<T> Mutex<T> {
             }
         }
     }
+
+    /// Same as [`StdMutex::get_mut`], but panics on poison
+    #[inline]
+    pub fn get_mut(&mut self) -> &mut T {
+        self.0.get_mut().expect("Panic should abort")
+    }
 }
 
 /// Wrapper around [the standard `RwLock`](std::sync::RwLock) for nonpoisoning calls
@@ -94,5 +100,11 @@ impl<T> RwLock<T> {
             Err(TryLockError::WouldBlock) => None,
             Err(TryLockError::Poisoned(_)) => unreachable!("Panic should abort"),
         }
+    }
+
+    /// Same as [`StdRwLock::get_mut`], but panics on poison
+    #[inline]
+    pub fn get_mut(&mut self) -> &mut T {
+        self.0.get_mut().expect("Panic should abort")
     }
 }

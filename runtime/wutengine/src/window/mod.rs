@@ -16,6 +16,7 @@ use std::sync::Arc;
 use std::sync::OnceLock;
 
 use wutengine_macro::unique_id_type32;
+use wutengine_math::color::Color;
 use wutengine_sync::Mutex;
 use wutengine_sync::RwLock;
 use wutengine_sync::thread_context;
@@ -56,6 +57,9 @@ pub enum WindowState {
 struct HeadlessErr;
 
 impl Window {
+    /// The default clear color for a window
+    pub const DEFAULT_CLEAR_COLOR: Color = Color::BLACK;
+
     /// Sends a request to create a new window. The handle is returned immediately,
     /// and the window itself is created as soon as possible on the main thread
     #[must_use]
@@ -69,17 +73,34 @@ impl Window {
         if runtime::is_headless() {
             window_map.insert(
                 handle,
-                WindowData::Failed {
-                    snapshot: Box::new(WindowSnapshot::guess_from_settings(&settings)),
-                    err: Arc::new(HeadlessErr),
+                WindowData {
+                    lifecycle: Lifecycle::Failed {
+                        snapshot: Box::new(WindowSnapshot::guess_from_settings(&settings)),
+                        err: Arc::new(HeadlessErr),
+                    },
+                    props: WindowProps {
+                        clear_color: Window::DEFAULT_CLEAR_COLOR,
+                    },
+                    requests: WindowRequests {
+                        close: AtomicBool::new(false),
+                        clear_color: Mutex::new(Window::DEFAULT_CLEAR_COLOR),
+                    },
                 },
             );
         } else {
             window_map.insert(
                 handle,
-                WindowData::Pending {
-                    settings: Box::new(settings),
-                    close_requested: AtomicBool::new(false),
+                WindowData {
+                    lifecycle: Lifecycle::Pending {
+                        settings: Box::new(settings),
+                    },
+                    props: WindowProps {
+                        clear_color: Window::DEFAULT_CLEAR_COLOR,
+                    },
+                    requests: WindowRequests {
+                        close: AtomicBool::new(false),
+                        clear_color: Mutex::new(Window::DEFAULT_CLEAR_COLOR),
+                    },
                 },
             );
         }
@@ -90,27 +111,23 @@ impl Window {
     /// Gets the current state of the window
     #[must_use]
     pub fn state(self) -> WindowState {
-        self.with_data(|data| match data {
-            WindowData::Pending {
-                close_requested, ..
-            } => {
-                if close_requested.load(Ordering::Relaxed) {
+        self.with_data(|data| match &data.lifecycle {
+            Lifecycle::Pending { .. } => {
+                if data.requests.close.load(Ordering::Relaxed) {
                     WindowState::Closing
                 } else {
                     WindowState::Pending
                 }
             }
-            WindowData::Open {
-                close_requested, ..
-            } => {
-                if close_requested.load(Ordering::Relaxed) {
+            Lifecycle::Open { .. } => {
+                if data.requests.close.load(Ordering::Relaxed) {
                     WindowState::Closing
                 } else {
                     WindowState::Open
                 }
             }
-            WindowData::Closed(_) => WindowState::Closed,
-            WindowData::Failed { err, .. } => WindowState::Error(Arc::clone(err)),
+            Lifecycle::Closed { .. } => WindowState::Closed,
+            Lifecycle::Failed { err, .. } => WindowState::Error(Arc::clone(err)),
         })
     }
 
@@ -129,14 +146,10 @@ impl Window {
 
         let window = window_map.get(&self).expect("Missing window");
 
-        match window {
-            WindowData::Pending {
-                close_requested, ..
-            } => close_requested.store(true, Ordering::Relaxed),
-            WindowData::Open {
-                close_requested, ..
-            } => close_requested.store(true, Ordering::Relaxed),
-            WindowData::Closed(_) | WindowData::Failed { .. } => {
+        match window.lifecycle {
+            Lifecycle::Pending { .. } => window.requests.close.store(true, Ordering::Relaxed),
+            Lifecycle::Open { .. } => window.requests.close.store(true, Ordering::Relaxed),
+            Lifecycle::Closed { .. } | Lifecycle::Failed { .. } => {
                 // Nothing to do
             }
         }
@@ -168,7 +181,7 @@ impl Window {
     /// that quits the application if closed.
     pub(crate) fn mark_main(self) {
         self.with_data(|data| {
-            if !matches!(data, WindowData::Pending { .. } | WindowData::Open { .. }) {
+            if !data.lifecycle.is_pending() && !data.lifecycle.is_open() {
                 log::error!("Cannot mark non pending/open window {self} as main window");
                 return;
             }
@@ -183,11 +196,11 @@ impl Window {
     #[must_use]
     #[inline]
     pub fn size(self) -> LogicalSize {
-        self.with_data(|data| match data {
-            WindowData::Pending { settings, .. } => settings.size,
-            WindowData::Open { state, .. } => state.size,
-            WindowData::Closed(window_snapshot) => window_snapshot.size,
-            WindowData::Failed { snapshot, .. } => snapshot.size,
+        self.with_data(|data| match &data.lifecycle {
+            Lifecycle::Pending { settings, .. } => settings.size,
+            Lifecycle::Open { state, .. } => state.size,
+            Lifecycle::Closed { last_state, .. } => last_state.size,
+            Lifecycle::Failed { snapshot, .. } => snapshot.size,
         })
     }
 
@@ -196,11 +209,11 @@ impl Window {
     #[must_use]
     #[inline]
     pub fn pixels(self) -> PixelSize {
-        self.with_data(|data| match data {
-            WindowData::Pending { settings, .. } => PixelSize::from_logical(settings.size, 1.0),
-            WindowData::Open { state, .. } => state.pixels,
-            WindowData::Closed(window_snapshot) => window_snapshot.pixels,
-            WindowData::Failed { snapshot, .. } => snapshot.pixels,
+        self.with_data(|data| match &data.lifecycle {
+            Lifecycle::Pending { settings, .. } => PixelSize::from_logical(settings.size, 1.0),
+            Lifecycle::Open { state, .. } => state.pixels,
+            Lifecycle::Closed { last_state, .. } => last_state.pixels,
+            Lifecycle::Failed { snapshot, .. } => snapshot.pixels,
         })
     }
 
@@ -212,12 +225,31 @@ impl Window {
     #[must_use]
     #[inline]
     pub fn scale_factor(self) -> f64 {
-        self.with_data(|data| match data {
-            WindowData::Pending { .. } => 1.0, // Can only guess
-            WindowData::Open { state, .. } => state.scale_factor,
-            WindowData::Closed(window_snapshot) => window_snapshot.scale_factor,
-            WindowData::Failed { snapshot, .. } => snapshot.scale_factor,
+        self.with_data(|data| match &data.lifecycle {
+            Lifecycle::Pending { .. } => 1.0, // Can only guess
+            Lifecycle::Open { state, .. } => state.scale_factor,
+            Lifecycle::Closed { last_state, .. } => last_state.scale_factor,
+            Lifecycle::Failed { snapshot, .. } => snapshot.scale_factor,
         })
+    }
+
+    /// Sets the clear color for this window.
+    ///
+    /// This value takes effect at the next frame. If multiple clear colors
+    /// are set during a frame, the last one wins.
+    pub fn set_clear_color(self, clear_color: Color) {
+        self.with_data(|data| *data.requests.clear_color.lock() = clear_color);
+    }
+
+    /// Returns the currently active clear color.
+    ///
+    /// Note that clear colors set with [`Self::set_clear_color`] are applied at the start
+    /// of the next frame, meaning that the value returned by this function will be different than a
+    /// newly set value if a new frame hasn't started yet.
+    #[must_use]
+    #[inline]
+    pub fn clear_color(self) -> Color {
+        self.with_data(|data| data.props.clear_color)
     }
 }
 
@@ -267,21 +299,44 @@ impl Default for WindowSettings {
 }
 
 #[derive(Debug)]
-enum WindowData {
+struct WindowData {
+    /// Lifecycle stage-specific data
+    lifecycle: Lifecycle,
+
+    /// Engine-owned properties for the current frame.
+    /// Only written at frame start, and only on the main thread
+    props: WindowProps,
+
+    /// Requests for prop/state changes, made from any thread
+    requests: WindowRequests,
+}
+
+#[derive(Debug, derive_more::IsVariant)]
+enum Lifecycle {
     Pending {
         settings: Box<WindowSettings>,
-        close_requested: AtomicBool,
     },
     Open {
-        // /// The frame of the last outstanding redraw request, if any
         state: Box<WindowSnapshot>,
-        close_requested: AtomicBool,
     },
-    Closed(Box<WindowSnapshot>),
+    Closed {
+        last_state: Box<WindowSnapshot>,
+    },
     Failed {
         snapshot: Box<WindowSnapshot>,
         err: Arc<dyn Error + Send + Sync>,
     },
+}
+
+#[derive(Debug, Clone, Copy)]
+struct WindowProps {
+    clear_color: Color,
+}
+
+#[derive(Debug)]
+struct WindowRequests {
+    close: AtomicBool,
+    clear_color: Mutex<Color>,
 }
 
 /// A snapshot of the state of a native window,
@@ -349,17 +404,13 @@ pub(crate) fn initialize_windows(
     thread_context::assert_main_context();
 
     for (window, data) in window_manager().windows.write().iter_mut() {
-        let WindowData::Pending {
-            settings,
-            close_requested: wants_to_close,
-        } = data
-        else {
+        let Lifecycle::Pending { settings } = &data.lifecycle else {
             continue;
         };
 
         profiling::scope!("initialize_window");
 
-        if wants_to_close.load(Ordering::Relaxed) {
+        if data.requests.close.load(Ordering::Relaxed) {
             // If the window is pending but already wants to close, we won't
             // open it
             continue;
@@ -370,7 +421,7 @@ pub(crate) fn initialize_windows(
             Err(e) => {
                 // Driver failed to open the window
 
-                *data = WindowData::Failed {
+                data.lifecycle = Lifecycle::Failed {
                     snapshot: Box::new(WindowSnapshot::guess_from_settings(settings)),
                     err: e,
                 };
@@ -379,10 +430,20 @@ pub(crate) fn initialize_windows(
             }
         };
 
-        *data = WindowData::Open {
+        data.lifecycle = Lifecycle::Open {
             state: Box::new(window_snapshot),
-            close_requested: AtomicBool::new(false),
         };
+    }
+}
+
+/// Applies any requests for window state changes that can only happen
+/// at a fixed point at the start of the frame
+pub(crate) fn apply_frame_start_requests() {
+    profiling::function_scope!();
+    thread_context::assert_main_context();
+
+    for window_data in window_manager().windows.write().values_mut() {
+        window_data.props.clear_color = *window_data.requests.clear_color.get_mut();
     }
 }
 
@@ -395,31 +456,30 @@ pub(crate) fn close_windows() -> Vec<Window> {
     let mut closed: Vec<Window> = Vec::new();
 
     for (&window, data) in window_manager().windows.write().iter_mut() {
-        match data {
-            WindowData::Pending {
-                settings,
-                close_requested,
-            } => {
-                if close_requested.load(Ordering::Relaxed) {
+        match &data.lifecycle {
+            Lifecycle::Pending { settings } => {
+                if data.requests.close.load(Ordering::Relaxed) {
                     // Change state to closed, but don't return to the runtime. It was never open
-                    *data =
-                        WindowData::Closed(Box::new(WindowSnapshot::guess_from_settings(settings)));
+                    data.lifecycle = Lifecycle::Closed {
+                        last_state: Box::new(WindowSnapshot::guess_from_settings(
+                            settings.as_ref(),
+                        )),
+                    };
                 }
             }
-            WindowData::Open {
-                state,
-                close_requested,
-            } => {
-                if close_requested.load(Ordering::Relaxed) {
+            Lifecycle::Open { state } => {
+                if data.requests.close.load(Ordering::Relaxed) {
                     // Change state to closed and return to the runtime
                     closed.push(window);
-                    *data = WindowData::Closed(state.clone());
+                    data.lifecycle = Lifecycle::Closed {
+                        last_state: state.clone(),
+                    };
                 }
             }
-            WindowData::Closed(_) => {
+            Lifecycle::Closed { .. } => {
                 // Already closed
             }
-            WindowData::Failed { .. } => {
+            Lifecycle::Failed { .. } => {
                 // Nothing to handle here
             }
         }
@@ -440,7 +500,7 @@ pub(crate) fn update_window_snapshot(window: Window, snapshot: WindowSnapshot) {
         return;
     };
 
-    let WindowData::Open { state, .. } = window_data else {
+    let Lifecycle::Open { state, .. } = &mut window_data.lifecycle else {
         log::error!("Cannot refresh data for non-open window {window}");
         return;
     };

@@ -312,6 +312,7 @@ impl WutEngineApp {
         surfaces::initialize(
             surface_type,
             surface_size,
+            Window::DEFAULT_CLEAR_COLOR,
             Arc::clone(&native_window),
             Some(Box::new(move || {
                 native_window.pre_present_notify();
@@ -384,6 +385,7 @@ fn window_settings_to_attributes(settings: &WindowSettings) -> WindowAttributes 
 
     attrs
 }
+
 fn create_snapshot_from_native(native: &dyn WinitWindow) -> WindowSnapshot {
     profiling::function_scope!();
 

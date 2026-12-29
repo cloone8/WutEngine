@@ -7,7 +7,6 @@ use wgpu::Operations;
 use wgpu::RenderPassColorAttachment;
 use wgpu::RenderPassDescriptor;
 use wgpu::StoreOp;
-use wutengine_math::color::Color;
 use wutengine_sync::thread_context;
 
 use crate::array_to_wgpu_color;
@@ -53,9 +52,7 @@ fn record(encoder: &mut CommandEncoder, surfaces: &[AcquiredSurface]) {
                 depth_slice: None,
                 resolve_target: None,
                 ops: Operations {
-                    load: LoadOp::Clear(array_to_wgpu_color(
-                        Color::linear(0.5, 0.5, 0.5).to_srgb(),
-                    )),
+                    load: LoadOp::Clear(get_clear_color(surface)),
                     store: StoreOp::Store,
                 },
             })],
@@ -65,4 +62,16 @@ fn record(encoder: &mut CommandEncoder, surfaces: &[AcquiredSurface]) {
             multiview_mask: None,
         });
     }
+}
+
+fn get_clear_color(surface: &AcquiredSurface) -> wgpu::Color {
+    let needs_srgb_encode = !surface.view_format.is_srgb();
+
+    let color_array = if needs_srgb_encode {
+        surface.clear_color.to_srgb()
+    } else {
+        surface.clear_color.as_array()
+    };
+
+    array_to_wgpu_color(color_array)
 }

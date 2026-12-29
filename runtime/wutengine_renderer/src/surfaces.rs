@@ -19,6 +19,7 @@ use wgpu::TextureUsages;
 use wgpu::TextureView;
 use wgpu::wgt::TextureViewDescriptor;
 use wutengine_macro::unique_id_type32;
+use wutengine_math::color::Color;
 use wutengine_sync::RwLock;
 use wutengine_sync::thread_context;
 
@@ -43,6 +44,7 @@ struct SurfaceData {
     configured: bool,
     surface_type: SurfaceType,
     size: (u32, u32),
+    clear_color: Color,
 
     #[debug(skip)]
     pre_present_callback: Option<Box<PrePresentFn>>,
@@ -53,12 +55,14 @@ impl SurfaceData {
         native_surface: Surface<'static>,
         surface_type: SurfaceType,
         size: (u32, u32),
+        clear_color: Color,
         pre_present_callback: Option<Box<PrePresentFn>>,
     ) -> Self {
         Self {
             native_surface,
             surface_type,
             size,
+            clear_color,
             pre_present_callback,
             configured: false,
         }
@@ -80,6 +84,7 @@ pub(super) fn init_surface_map() {
 pub fn initialize(
     surface_type: SurfaceType,
     surface_size: (u32, u32),
+    surface_clear_color: Color,
     native: impl Into<SurfaceTarget<'static>>,
     pre_present_callback: Option<Box<PrePresentFn>>,
 ) -> SurfaceId {
@@ -94,7 +99,13 @@ pub fn initialize(
 
     surfaces().write().insert(
         surface_id,
-        SurfaceData::new(surface, surface_type, surface_size, pre_present_callback),
+        SurfaceData::new(
+            surface,
+            surface_type,
+            surface_size,
+            surface_clear_color,
+            pre_present_callback,
+        ),
     );
 
     surface_id
@@ -136,6 +147,12 @@ pub(crate) struct AcquiredSurface {
 
     /// The view into the surface texture
     pub(crate) view: TextureView,
+
+    /// The format of [`Self::view`]
+    pub(crate) view_format: TextureFormat,
+
+    /// The clear color of the surface itself
+    pub(crate) clear_color: Color,
 }
 
 impl AcquiredSurface {
@@ -181,12 +198,16 @@ pub(crate) fn acquire_surfaces() -> Vec<AcquiredSurface> {
             continue;
         };
 
+        let view_descriptor = TextureViewDescriptor::default();
+
         output_surfaces.push(AcquiredSurface {
             id: *surface,
-            view: surface_texture
-                .texture
-                .create_view(&TextureViewDescriptor::default()),
+            view: surface_texture.texture.create_view(&view_descriptor),
+            view_format: view_descriptor
+                .format
+                .unwrap_or(surface_texture.texture.format()), // `None` picks the format of the texture itself
             texture: surface_texture,
+            clear_color: data.clear_color,
         });
     }
 
@@ -244,6 +265,20 @@ pub fn change_surface_size(surface_id: SurfaceId, size: (u32, u32)) {
 
     surface.size = size;
     surface.configured = false;
+}
+
+/// Updates the clear color of the given surface
+pub fn change_surface_clear_color(surface_id: SurfaceId, clear_color: Color) {
+    profiling::function_scope!();
+
+    let mut surfaces = surfaces().write();
+
+    let Some(surface) = surfaces.get_mut(&surface_id) else {
+        log::error!("Cannot find surface for surface_id {surface_id}");
+        return;
+    };
+
+    surface.clear_color = clear_color;
 }
 
 /// Reconfigures the surface for the given `surface_id`

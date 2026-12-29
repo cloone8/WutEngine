@@ -5,11 +5,16 @@ use core::time::Duration;
 
 #[cfg(feature = "interactive")]
 use wutengine_renderer::render;
+use wutengine_renderer::surfaces;
+#[cfg(feature = "interactive")]
+use wutengine_renderer::surfaces::SurfaceId;
 use wutengine_sync::thread_context;
 
 use crate::log;
 use crate::runtime::hooks;
 use crate::time;
+use crate::window;
+use crate::window::Window;
 
 cfg_select! {
     target_arch = "wasm32" => {
@@ -51,7 +56,7 @@ impl FrameState {
         clippy::needless_pass_by_ref_mut,
         reason = "Will be used later, and making non-mut will make to too easy to use poorly until then"
     )]
-    pub(super) fn run_frame(&mut self, frame_type: FrameType) {
+    pub(super) fn run_frame(&mut self, frame_type: FrameType, targets: &FrameTargets) {
         profiling::function_scope!();
         thread_context::assert_main_context();
 
@@ -69,7 +74,7 @@ impl FrameState {
 
         Self::propagate_transforms();
 
-        Self::prepare_render();
+        Self::prepare_render(targets);
 
         Self::render_graph();
     }
@@ -92,6 +97,9 @@ impl FrameState {
 
         // Updates all timers so they become visible to callers
         time::begin_frame(real_timestamp_nanos, override_base_delta);
+
+        // Apply any requests for window state changes
+        window::apply_frame_start_requests();
     }
 
     fn fixed_update() {
@@ -143,8 +151,12 @@ impl FrameState {
         profiling::function_scope!();
     }
 
-    fn prepare_render() {
+    fn prepare_render(targets: &FrameTargets) {
         profiling::function_scope!();
+
+        targets.for_each_target(|window, surface| {
+            surfaces::change_surface_clear_color(surface, window.clear_color());
+        });
     }
 
     fn render_graph() {
@@ -156,6 +168,37 @@ impl FrameState {
 
             if !runtime::is_headless() {
                 render::render();
+            }
+        }
+    }
+}
+
+/// Target rendering windows and their surfaces for [`FrameState::run_frame`]
+#[derive(Debug, Clone)]
+pub(super) struct FrameTargets {
+    /// Each window that currently has a surface
+    #[cfg(feature = "interactive")]
+    pub(super) surfaces: Vec<(Window, SurfaceId)>,
+}
+
+impl FrameTargets {
+    pub(super) const fn empty() -> Self {
+        Self {
+            #[cfg(feature = "interactive")]
+            surfaces: Vec::new(),
+        }
+    }
+
+    fn for_each_target(&self, f: impl Fn(Window, SurfaceId)) {
+        cfg_select! {
+            feature = "interactive" => {
+                for (window, surface) in &self.surfaces {
+                    f(*window, *surface);
+                }
+            }
+            _ => {
+                _ = self;
+                _ = f;
             }
         }
     }

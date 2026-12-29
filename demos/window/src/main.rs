@@ -1,9 +1,13 @@
-//! Window: A tiny demo that opens a window and logs the update rates
+//! Window: A tiny demo that opens a window with a pulsing clear color, and logs the update rates
+
+use core::f64::consts::TAU;
 
 use wutengine::log;
+use wutengine::math::color::Color;
 use wutengine::profiling;
 use wutengine::runtime;
 use wutengine::time;
+use wutengine::window::Window;
 
 #[wutengine::main(org = "wutengine", app = "demo_window")]
 fn main() {
@@ -14,8 +18,29 @@ fn main() {
     let mut fixed_steps = 0;
 
     runtime::hooks::register_on_frame_hook(move || {
+        pulse_clear_color();
         log_frame(&mut frame_num, &mut time_nanos, &mut fixed_steps);
     });
+}
+
+/// Fades the clear color of the main window from black to blue and back.
+///
+/// Follows the game time, so it stops while the game is paused and follows the time scale
+fn pulse_clear_color() {
+    /// The length of one full pulse, in seconds of game time
+    const PERIOD: f64 = 4.0;
+
+    let Some(window) = Window::main() else {
+        // Running headless
+        return;
+    };
+
+    // A cosine flipped and moved into the 0 to 1 range, so the pulse starts at black
+    let phase = time::time() / PERIOD * TAU;
+    let brightness = ((1.0 - phase.cos()) / 2.0) as f32;
+
+    // Scaling the sRGB-encoded values makes the fade look more even than scaling linear light
+    window.set_clear_color(Color::srgb(0.2 * brightness, 0.5 * brightness, brightness));
 }
 
 /// Logs the framerate and fixed step rate

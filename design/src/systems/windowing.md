@@ -25,7 +25,9 @@ the window settings in the configuration. The engine decides only what game code
     failed (with its error) or closed. **`ready()`** returns a task that
     completes with the open window or the error ([Jobs and async](../core/jobs.md)): awaited in async code, checked
     each frame otherwise, a promise in scripts.
-  - **Commands given before the window opens are queued** and applied in order once it does.
+  - **Commands given before the window opens are queued** and applied in order once it does. The engine's own
+    window properties (the clear colour, below) don't wait for the OS window: they apply at the next frame start in
+    any state.
   - **Getters report the last known values,** never made-up ones: while pending, the requested settings (the state
     says they are provisional); after closing, the values it had. The exception is a value that can't be known before
     the OS window exists and isn't in the settings: while pending, the scale factor is 1 and the size in pixels
@@ -38,15 +40,26 @@ the window settings in the configuration. The engine decides only what game code
     of plain functions.
 - **The handle reads a snapshot, refreshed at frame start** (phase 0, [Time and the frame](../core/frame.md));
   setters are queued and applied on the main thread at the next frame start, as configuration sets are. Why: systems
-  running in parallel read window state safely, and a value never changes in the middle of a phase.
+  running in parallel read window state safely, and a value never changes in the middle of a phase. The snapshot
+  holds only what the OS window reports; properties the engine owns, such as the clear colour, are kept beside it.
 - **`Window::create`'s settings default to a windowed window,** with an optional minimum and maximum size. Why: a
   fullscreen default forces every tool window to override it.
-- **The window's clear colour is set on the handle, not in its settings:** a setter and a getter, like the other
-  setters (queued, applied at the next frame start, read from the snapshot). It is the window's colour as a render
-  target, filling it before its cameras draw and showing where none does ([Input and camera](input_camera.md)); a
-  linear `Color`, alpha ignored, black by default. Why not in `WindowSettings`: those are the OS window's settings and
-  also the configuration's window section, which players can override, while the clear colour is the game's choice;
-  render textures, targets too, get the same property.
+- **The window's clear colour is set on the handle, not in its settings:** a setter and a getter. It is the window's
+  colour as a render target, filling it before its cameras draw and showing where none does
+  ([Input and camera](input_camera.md)); a linear `Color`, alpha ignored, black by default. Why not in
+  `WindowSettings`: those are the OS window's settings and also the configuration's window section, which players can
+  override, while the clear colour is the game's choice; render textures, targets too, get the same property.
+  - **The engine owns it, not the OS window,** so it isn't part of the snapshot. Why: the snapshot is replaced whole
+    whenever the OS window changes, so a resize would reset the colour; and the getter must answer when headless,
+    where there is no renderer to hold it.
+  - **Set from any thread, applied at the next frame start in every state** (pending, open, closing, closed,
+    failed), without waiting for the OS window. The getter returns the value in effect this frame, not the last value
+    set, and within a frame the last write wins, as with pause and time scale
+    ([Time and the frame](../core/frame.md#time-rules)). Why: the getter means the same in every state, and systems
+    running in parallel agree on it.
+  - **The renderer gets a copy each frame** at render preparation, for each window that has a surface. Why: surfaces
+    come and go (on Android, and whenever the platform takes them away), and a copy sent each frame is never lost
+    with one.
 - **Where a platform has one window** (Android, the web, and iOS for now), creating a second fails: its state becomes
   failed and `ready()` completes with the error. On the web the window is the page's canvas, given by the page or
   appended. Kept possible: several canvases on one page,

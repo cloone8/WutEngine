@@ -28,7 +28,7 @@ wutengine_math = { workspace = true }
 wutengine_executor = { workspace = true }
 wutengine_argparse = { workspace = true }
 profiling = { workspace = true }
-derive_more = { workspace = true, features = ["debug", "display", "error"] }
+derive_more = { workspace = true, features = ["debug", "display", "error", "is_variant"] }
 
 # Non-headless builds
 winit = { workspace = true, features = ["wayland", "x11", "wayland-dlopen", "wayland-csd-adwaita"], optional = true }

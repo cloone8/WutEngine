@@ -11,6 +11,7 @@ use wutengine_executor::ThreadLocalExecutor;
 use crate::runtime;
 use crate::runtime::exit_now;
 use crate::runtime::frame::FrameState;
+use crate::runtime::frame::FrameTargets;
 use crate::runtime::frame::FrameType;
 use crate::runtime::hooks;
 
@@ -77,7 +78,7 @@ impl HeadlessApp {
                 unreachable!();
             };
 
-            frame_state.run_frame(FrameType::Continuous);
+            frame_state.run_frame(FrameType::Continuous, &FrameTargets::empty());
 
             profiling::finish_frame!();
 

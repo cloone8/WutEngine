@@ -5,6 +5,7 @@ use crate::log;
 use crate::runtime::driver::winit::AppPhase;
 use crate::runtime::driver::winit::WindowData;
 use crate::runtime::driver::winit::WutEngineApp;
+use crate::runtime::frame::FrameTargets;
 use crate::runtime::frame::FrameType;
 use crate::runtime::hooks;
 use crate::runtime::hooks::QuitRequest;
@@ -106,7 +107,8 @@ impl WutEngineApp {
         };
 
         if should_run_frame && let AppPhase::Running { frame_state } = &mut self.phase {
-            frame_state.run_frame(FrameType::Continuous);
+            let windows = gather_window_surfaces(self.native_windows.iter());
+            frame_state.run_frame(FrameType::Continuous, &windows);
             self.ran_frame = true;
             self.request_redraws(time::frame_num());
         }
@@ -131,5 +133,17 @@ impl WutEngineApp {
             Some(WindowData { frame_stamp, .. }) => frame_stamp.take(),
             _ => None,
         }
+    }
+}
+
+/// Returns a list of window/surface pairs for all windows that have an active surface
+fn gather_window_surfaces<'a, 'b>(
+    native_windows: impl IntoIterator<Item = (&'a Window, &'b WindowData)>,
+) -> FrameTargets {
+    FrameTargets {
+        surfaces: native_windows
+            .into_iter()
+            .filter_map(|(window, window_data)| window_data.surface.map(|sfc_id| (*window, sfc_id)))
+            .collect(),
     }
 }
