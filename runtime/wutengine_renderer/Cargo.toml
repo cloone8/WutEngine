@@ -26,7 +26,6 @@ derive_more = { workspace = true, features = ["debug"] }
 wgpu = { workspace = true, features = [
   "dx12",
   "metal",
-  "parking_lot",
   "std",
   "vulkan",
   "webgpu",

@@ -65,7 +65,7 @@ fn record(encoder: &mut CommandEncoder, surfaces: &[AcquiredSurface]) {
 }
 
 fn get_clear_color(surface: &AcquiredSurface) -> wgpu::Color {
-    let needs_srgb_encode = !surface.view_format.is_srgb();
+    let needs_srgb_encode = !surface.view_format.has_srgb_suffix();
 
     let color_array = if needs_srgb_encode {
         surface.clear_color.to_srgb()

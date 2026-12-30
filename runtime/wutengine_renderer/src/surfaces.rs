@@ -296,7 +296,7 @@ fn configure(surface_id: SurfaceId, surface: &mut SurfaceData) {
 
     // Only an sRGB surface needs an extra view format: its non-sRGB variant, if the adapter allows surface view
     // formats. Otherwise the view uses the configured format itself
-    let view_formats = if format.is_srgb()
+    let view_formats = if format.has_srgb_suffix()
         && adapter()
             .get_downlevel_capabilities()
             .flags
@@ -384,7 +384,7 @@ fn get_best_sdr_format(supported_formats: &[SurfaceFormatCapabilities]) -> Optio
     // Then, for those color spaces, we try to find one that has a non-sRGB-encoding
     // texture format
     for color_space_format in &srgb_color_space_formats {
-        if !color_space_format.is_srgb() {
+        if !color_space_format.has_srgb_suffix() {
             return Some(*color_space_format);
         }
     }

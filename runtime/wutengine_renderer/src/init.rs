@@ -211,6 +211,10 @@ fn default_backend_options() -> wgpu::BackendOptions {
             force_shader_model: wgpu::ForceShaderModelToken::default(),
             agility_sdk: None,
         },
+        vulkan: wgpu::VulkanBackendOptions {
+            swapchain_kind: wgpu::VulkanSwapchainKind::Native,
+            agility_sdk: None,
+        },
         noop: wgpu::NoopBackendOptions {
             enable: false,
             limits: None,

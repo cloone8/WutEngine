@@ -131,7 +131,7 @@ fn run_winit() {
         }
     };
 
-    if let Err(e) = event_loop.run_app(WutEngineApp::new()) {
+    if let Err(e) = event_loop.run_app(Box::new(WutEngineApp::new())) {
         fatal_error(format!("Error while running app event loop: {e}").as_str());
     }
 }
