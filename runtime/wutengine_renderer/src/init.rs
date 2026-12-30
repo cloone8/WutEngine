@@ -118,11 +118,9 @@ pub fn init_adapter(
 }
 
 fn adapter_supported(adapter: &Adapter) -> bool {
-    // The base compliant flags, except for `SURFACE_VIEW_FORMATS`, which is
-    // unsupported on Vulkan on Android. Requiring it would lock us out of Android
-    // support
-    const REQUIRED_FLAGS: DownlevelFlags =
-        DownlevelFlags::compliant().difference(DownlevelFlags::SURFACE_VIEW_FORMATS);
+    // Does not include `SURFACE_VIEW_FORMATS`, which is unsupported on Vulkan on Android.
+    // Surface configuration checks for it separately
+    const REQUIRED_FLAGS: DownlevelFlags = DownlevelFlags::compliant();
 
     let downlevel_capabilities = adapter.get_downlevel_capabilities();
 
