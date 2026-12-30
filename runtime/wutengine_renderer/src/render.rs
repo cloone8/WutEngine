@@ -21,7 +21,12 @@ pub fn render() {
     profiling::function_scope!();
     thread_context::assert_main_context();
 
-    let surfaces = surfaces::acquire_surfaces();
+    // Usually this does nothing due to the call to the same function
+    // at the end of the render loop, but this acquires any dropped images due to resizes
+    // or on the first frame
+    surfaces::acquire_surfaces();
+
+    let surfaces = surfaces::take_acquired_surfaces();
 
     if surfaces.is_empty() {
         // Nothing to render to
@@ -38,6 +43,14 @@ pub fn render() {
 
     for surface in surfaces {
         surface.present();
+    }
+
+    // Doing this at the end of the render loop makes sure we wait for vsync before
+    // all input events arrive, giving us fresher input the next frame. Web does not
+    // support holding on to the surface image between frames due to the way the browser
+    // handles the canvas.
+    if !cfg!(target_arch = "wasm32") {
+        surfaces::acquire_surfaces();
     }
 }
 
@@ -65,12 +78,14 @@ fn record(encoder: &mut CommandEncoder, surfaces: &[AcquiredSurface]) {
 }
 
 fn get_clear_color(surface: &AcquiredSurface) -> wgpu::Color {
+    let clear_color = surfaces::get_clear_color(surface.id).expect("Missing surface");
+
     let needs_srgb_encode = !surface.view_format.has_srgb_suffix();
 
     let color_array = if needs_srgb_encode {
-        surface.clear_color.to_srgb()
+        clear_color.to_srgb()
     } else {
-        surface.clear_color.as_array()
+        clear_color.as_array()
     };
 
     array_to_wgpu_color(color_array)
