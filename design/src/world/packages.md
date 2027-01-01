@@ -46,8 +46,11 @@ package; registries, stores and sandboxing are kept possible, not built.
 - **TypeScript:** a package's scripts are imported by the package's name: `"<name>"` is `packages/<name>/index.ts`,
   `"<name>/..."` a file inside the package. One rule, fixed in the engine, serves `tsc` (through the generated
   `tsconfig.json`) and boa's module loader. Why: what type-checks is what runs, and no per-project table is compiled
-  into the player, so prebuilt players stay possible. The engine's own module names are reserved, so a package can't
-  shadow them. Kept possible: npm packages (plain JavaScript libraries).
+  into the player, so prebuilt players stay possible. In `tsconfig.json` it is one wildcard path
+  (`"*": ["./packages/*"]`) with `moduleResolution: "bundler"`. Why not `nodenext`: once a project is marked as ES
+  modules, it ignores the package's `index.ts` and wants file extensions in imports (tested with TypeScript 7.1.2).
+  The engine's own module names are reserved, so a package can't shadow them. Kept possible: npm packages (plain
+  JavaScript libraries).
 - **Shaders:** a package's shaders form the WESL package of the same name; `package::` inside it means the package's
   root ([Shaders and materials](../rendering/shaders.md)).
 - **Rust:** a package's crate is a Cargo path dependency of the project, compiled and statically linked with it, and

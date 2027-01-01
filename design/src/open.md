@@ -157,8 +157,6 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
   - the header layout, file and backup naming, size and name limits, and folder-name rules;
   - the IndexedDB wrapper crate;
   - API names such as `saves.write`.
-- **Verify:** that the native `tsc` resolves package imports through the generated `tsconfig.json` without Node, and
-  with which `moduleResolution` mode ([Packages](world/packages.md)).
 - **Decide (step 4):** local and world transforms as separate component types, the world one written only by
   propagation, so "world transforms as of the start of the phase" works with access tracked per type
   ([Object model](world/object_model.md)).
@@ -188,7 +186,8 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
     the undocumented `tsc --api` protocol;
   - whether generated files live in the project or only in a build folder.
 - **Verify:** for scripting ([Scripting](scripting/README.md)):
-  - that the native TypeScript 7 `tsc` runs without Node;
+  - that the native TypeScript 7 `tsc` runs without Node on Windows and macOS (it does on Linux, tested with 7.1.2);
+  - that boa runs the helper code `tsc` emits for decorators, which `@property` needs;
   - the boa spike on Windows (MSVC), and in Chrome and Safari.
 - **Later:** ask boa's maintainers about contributing debugger hooks upstream.
 

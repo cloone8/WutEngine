@@ -18,9 +18,11 @@ and configuration.
 
 ## Script-defined data
 
-- **A script attached to an entity declares its own properties** with `@export`, as in Godot. They appear in the
-  inspector and are saved with the scene, described in the same schema format as Rust components, so the editor treats
-  both the same. Why: scripts need data of their own for the Unity-like editor experience the engine aims at.
+- **A script attached to an entity declares its own properties** with the `@property` decorator, as Godot does with
+  `@export`. They appear in the inspector and are saved with the scene, described in the same schema format as Rust
+  components, so the editor treats both the same. Why: scripts need data of their own for the Unity-like editor
+  experience the engine aims at. Why not `@export`: `export` is a reserved word in TypeScript, so it doesn't parse as
+  a decorator.
 - **Rust systems can't query script data by type;** other scripts can. Kept possible: fully dynamic component types,
   so script components become queryable from Rust; describing script properties in the same schema format keeps that
   open.

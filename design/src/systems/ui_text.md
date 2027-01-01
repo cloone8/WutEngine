@@ -126,9 +126,9 @@ key** is a localization string's identity (not a keyboard key). The **UI size** 
 
 ## Localization
 
-- **A localizable text type,** separate from a plain string: a text property (a component field or an `@export`
-  property) holds a text key, and the editor offers the string tables' entries. Plain strings stay plain (names,
-  paths, debug text). This is in every scene file, so it is decided now.
+- **A localizable text type,** separate from a plain string: a text property (a component field or a script's
+  `@property` field) holds a text key, and the editor offers the string tables' entries. Plain strings stay plain
+  (names, paths, debug text). This is in every scene file, so it is decided now.
 - **The text type holds a text key with arguments, or a literal string:** "Score: {score}" is a key with an argument;
   a player's name is a literal, never translated.
 - **String tables are assets: text keys to translations per locale.** A text key's identity is a UUID with a readable

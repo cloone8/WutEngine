@@ -34,7 +34,7 @@ their locations; text files that merge in version control.
   references between scripts in ways a beginner can't understand.
 - **Kept possible:** script jobs on worker VMs later, with data copied in and results copied back (Web Worker style;
   sequential on the web).
-- **Script data:** a script attached to an entity declares `@export` properties ([Reflection](../world/reflection.md));
+- **Script data:** a script attached to an entity declares `@property` fields ([Reflection](../world/reflection.md));
   there is one instance of each script class per entity ([Object model](../world/object_model.md)).
 
 ## TypeScript to JavaScript
