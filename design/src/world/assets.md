@@ -113,9 +113,10 @@ validates and reloads assets.
 
 ## Hot reload
 
-The API shape hot reload needs is there from the start (assets whose data can be swapped, a changed event, per-type
-"replace my data"), so adding reload later doesn't change user code; which types reload, and when, is decided when it
-is built.
+The API shape hot reload needs is there before reloading itself: assets read through `get()`, so their data can be
+swapped, from the first `Asset<T>`; a changed event and a per-type "replace my data" from the asset pipeline on
+([Planning](../planning.md), steps 6 and 11). Adding reload later then doesn't change user code; which types reload,
+and when, is decided when it is built.
 
 - **Over the editor link:** the editor reimports a changed source and tells play mode, which reloads the asset from the
   import cache; no file watcher in the player. Development only.

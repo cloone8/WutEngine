@@ -94,7 +94,7 @@ anti-goal is magic (parameter injection, macros), and explicit declarations avoi
   audio listener. Why: interpolated poses depend on frame rate and timing, so gameplay logic reading them would give
   different results on 60 Hz and 144 Hz displays; one transform stays the one truth. Cost: code following an
   interpolated entity must use the accessor or it jitters; the documentation carries that.
-- **Interpolation can be built later,** as an addition to render preparation. What it needs is there from the start:
+- **Interpolation can be built later,** as an addition to render preparation. What it needs is there before it:
   the retained scene keeps each object's previous model matrix (for motion vectors), the fixed loop knows how far into
   the next step a frame is, and transform propagation marks what moved, tagged by phase. Until it is built, objects
   moved by 60 Hz physics judder slightly on 120 and 144 Hz displays.
@@ -105,7 +105,9 @@ anti-goal is magic (parameter injection, macros), and explicit declarations avoi
   iteration before `RedrawRequested`, so a wait inside the frame would push fresh input to the next frame; acquiring
   at the end cut input-to-present latency from about 8 ms to under 0.5 ms in a measurement at identical pacing.
   - **Vsync on:** acquire the next swapchain image at the end of frame N and hold it into frame N+1; the display wait
-    happens there. A resize drops the held image before reconfiguring and acquires again at frame start.
+    happens there. A resize drops the held image before reconfiguring and acquires again at frame start. On Wayland
+    the wait comes even earlier: winit holds back `RedrawRequested` until the compositor asks for the next frame, and
+    acquiring then hardly waits (measured on KWin).
   - **Frame cap:** the event loop waits until the deadline (`WaitUntil`), delivers input, and only then requests the
     redraws that run the frame. Why no sleep in the frame handler: input arriving during it would go to the next
     frame, and winit's wait already uses high-resolution timers on Linux and Windows. If measuring shows that this
@@ -121,10 +123,11 @@ anti-goal is magic (parameter injection, macros), and explicit declarations avoi
   mode the surface lacks. Ignored on the web, where the browser decides.
 - **The main window paces the frame:** the vsync setting applies to it, and only its acquire waits for the display.
   Other windows present without waiting (`Mailbox` where supported, else `Immediate`, else `Fifo`): each shows the
-  newest frame, with judder on a monitor whose refresh rate differs. While the main window can't present (minimized
-  or hidden), the frame limiter paces at its refresh rate. Why: one frame can follow only one display's refresh;
-  waiting on every window lets the slowest monitor set the pace, and waits in turn have been reported to divide the
-  frame rate. Kept possible: each window rendered at its own monitor's rate ([Later](../later.md)).
+  newest frame, with judder on a monitor whose refresh rate differs. Why: one frame can follow only one display's
+  refresh; waiting on every window lets the slowest monitor set the pace, and waits in turn have been reported to
+  divide the frame rate. While the main window can't present (minimized or hidden), the frame limiter paces at the
+  background rate (below). Why not at its refresh rate: nobody sees those frames, so they would only cost power.
+  Kept possible: each window rendered at its own monitor's rate ([Later](../later.md)).
 - **A maximum frame latency setting for the main window, an integer, 2 by default** (wgpu's
   `desired_maximum_frame_latency`). 0 is invalid; wgpu clamps the value to what the backend supports, and a value
   above 3 logs a warning, since it only adds latency. 1 is the low-latency choice for light games: CPU and GPU work
@@ -140,16 +143,20 @@ anti-goal is magic (parameter injection, macros), and explicit declarations avoi
   the frame makes every frame take its work plus a full interval, so the cap always runs slow. For variable refresh
   rate the suggested cap is `r - r²/3600`. On the web, animation frames are skipped by timestamp. Mobile will use the OS
   frame-rate APIs.
-- **Background and minimized:** a minimized window doesn't render; an unfocused game runs at a low cap (a setting);
-  mobile suspend stops the loop. The editor and every WutEngine GUI application redraw only when something changes:
-  input, an explicit `request_redraw()`, an egui repaint request (a delayed one wakes the loop at its time through
-  `WaitUntil`), or a woken task ([Jobs and async](jobs.md)). After such an idle wait, the next frame's game delta
-  counts as one nominal frame, as the first frame's does (below), so a tool never runs a burst of catch-up steps.
+- **Background and minimized:** a minimized window doesn't render; an unfocused game runs at a low cap, the
+  background rate (a setting); mobile suspend stops the loop. The editor and every WutEngine GUI application redraw
+  only when something changes: input, an explicit `request_redraw()`, an egui repaint request (a delayed one wakes the
+  loop at its time through `WaitUntil`), or a woken task ([Jobs and async](jobs.md)). After such an idle wait, the
+  next frame's game delta counts as one nominal frame, as the first frame's does (below), so a tool never runs a burst
+  of catch-up steps.
 - **Surface robustness:** `Timeout` and `Occluded` from acquire skip the frame, and after an `Occluded` frame a
   reactive application requests another redraw (the first macOS frame may report `Occluded`); `Lost` and `Outdated`
   reconfigure; `Suboptimal` presents that frame, then reconfigures. winit's `pre_present_notify` is called right
-  before each present (it paces redraws on Wayland). When no frames come (there is no portable "hidden" signal), a
-  timer keeps running logic-only frames at the background rate.
+  before each present (it paces redraws on Wayland). When a requested redraw hasn't arrived after 250 ms, a timer runs
+  logic-only frames, which don't acquire or present, at the background rate until a redraw arrives again. Why a timer:
+  there is no portable "hidden" signal, and on Wayland a minimized window may get no redraws at all, which would stop
+  the whole game. Why 250 ms: long enough that a slow frame doesn't trigger it, and it matches the clamp on the
+  frame's delta, so hardly any game time is lost. Only the first missed redraw waits that long.
 - **Kept possible:** late latching of the camera (recomputing only the view from the newest input right before
   submitting, cheap because per-view data is stored separately); a "low latency" option later (just-in-time frame
   start with one frame in flight).

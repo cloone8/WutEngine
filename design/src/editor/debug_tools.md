@@ -44,5 +44,6 @@ debugging ([Scripting](../scripting/README.md)).
 
 ## Order
 
-First wave: logging, the in-game console, CPU profiling, stats, debug drawing, pause, step and time scale. Second wave:
-GPU timing, runtime inspection, memory details.
+First wave: logging, the in-game console, CPU profiling, stats, debug drawing, pause, step and time scale. Of these,
+logging, CPU profiling in puffin's external viewer, debug lines, and pause and time scale from code come before the
+first room, the rest after it ([Planning](../planning.md)). Second wave: GPU timing, runtime inspection, memory details.

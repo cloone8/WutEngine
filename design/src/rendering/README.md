@@ -119,6 +119,9 @@ The order features are built in, which is also the learning plan. Rules:
   and compute post effects.
 - **PBR later:** simpler lighting first, so shadows and other basics come earlier.
 
+Before step 0, the first room draws with one built-in unlit pass straight to the window, without `weshc`, the render
+graph or the HDR target ([Planning](../planning.md), step 5). Step 0 replaces it.
+
 The order:
 
 0. **Foundation:** render graph with injection points, views (perspective and orthographic), retained GPU scene,
