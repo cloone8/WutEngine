@@ -8,11 +8,6 @@ What the design hasn't settled yet, grouped by chapter. Three kinds:
 When an item is settled, its answer goes into the chapter and the item leaves this page. Items marked with a
 planning step, such as **(step 4)**, are settled in that step; [Planning](planning.md) lists them there too.
 
-## Goals
-
-- **Decide:** whether runtime entity IDs are allocated in the same order on every run. It matters only for replays
-  and lockstep networking ([Multiplayer](goals/multiplayer.md)).
-
 ## Engine core
 
 - **Decide:** the script API's default angle unit, probably degrees ([Conventions and names](core/conventions.md),
@@ -112,16 +107,9 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
   ([Configuration](core/configuration.md#the-files)).
 - **Decide (step 6):** an already-finished task (`Task::from_value`), so a cache hit and a load share one code path
   ([Jobs and async](core/jobs.md)).
-- **Decide (step 4):** the order of commands and new entity IDs coming from parallel systems: for example buffers
-  per system merged in registration order, then chunk order, then call order; whether a Rust `spawn` returns a
-  usable entity ID at once; and that IDs which feed any ordering (sorts, tie-breaks) are minted at deterministic
-  points. Related to the entity ID question under Goals ([Object model](world/object_model.md)).
-- **Decide (step 4):** the scheduler's placement rule: a system goes after the last set that holds any earlier
-  system it conflicts with, not into the first set without a conflict, which breaks registration order
-  ([Time and the frame](core/frame.md)).
-- **Decide (step 4):** whether systems are registered only in the entry point ([Time and the frame](core/frame.md)).
-- **Decide (step 10):** how a system is referred to in before/after orderings (typed handles), and a cycle check and an
-  error for orderings across phases at registration ([Time and the frame](core/frame.md)).
+- **Implementation (step 10):** keeping new entity IDs in the same order on every run once systems run in parallel, for
+  example with IDs reserved per system before its group starts ([Object
+  model](world/object_model.md#creation-and-destruction)).
 - **Decide (step 10):** one general rule for engine services called from parallel systems: read-only for the phase,
   or queued and applied in registration order, then call order, as audio and signals already do
   ([Time and the frame](core/frame.md)).
@@ -157,9 +145,12 @@ planning step, such as **(step 4)**, are settled in that step; [Planning](planni
   - the header layout, file and backup naming, size and name limits, and folder-name rules;
   - the IndexedDB wrapper crate;
   - API names such as `saves.write`.
-- **Decide (step 4):** local and world transforms as separate component types, the world one written only by
-  propagation, so "world transforms as of the start of the phase" works with access tracked per type
-  ([Object model](world/object_model.md)).
+- **Decide (step 4):** for the transform hierarchy ([Object model](world/object_model.md)):
+  - what the world transform of a newly spawned entity holds before the next propagation pass. To start: computed when
+    its spawn is applied, so a system in a later group never reads the identity;
+  - whether changing an entity's parent keeps its world transform or its local one by default;
+  - whether the local transform's position is a `WorldPos` or a type of its own with the same precision switch
+    ([Game size and precision](goals/game_size.md)).
 - **Decide (step 15):** removed components and despawned entities as part of change tracking, read by every
   subsystem with proxy components (physics, audio, renderer) ([Object model](world/object_model.md)).
 - **Decide (step 11):** for assets ([Assets and project files](world/assets.md), [Building and

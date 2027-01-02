@@ -30,9 +30,10 @@ Large dedicated-server worlds ([Multiplayer](multiplayer.md)) can't shift their 
 f32 a physics-heavy server world stops at about 1–2 km. World positions are therefore a wrapper type, `WorldPos`,
 whose precision is chosen at compile time: f32 by default, f64 in builds with the `f64_positions` feature.
 
-- **What switches:** world positions only: `Transform`'s position, stored positions (the dedicated world-position
-  type below is `WorldPos`), physics bodies (`rapier3d` or `rapier3d-f64` by the same feature), spatial queries, audio
-  sources, navigation. Rotations, scales, directions, velocities and local offsets stay f32.
+- **What switches:** positions only: those of the world and the local transform, stored positions (the
+  dedicated world-position type below is `WorldPos`), physics bodies (`rapier3d` or `rapier3d-f64` by the same feature),
+  spatial queries, audio sources, navigation. Rotations, scales, directions, velocities and other offsets stay
+  f32. Why the local transform's position too: for an entity without a parent it is a world position.
 - **What doesn't:** rendering (the retained GPU scene stores camera-relative f32; in an f64 build the subtraction
   happens in f64 first), scripts (already f64), scene files (JSON numbers, so the same project loads in both builds).
 - **A wrapper, not a type alias.** Why: with an alias, the type is `f32` in the default build, so wrongly mixed code

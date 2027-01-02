@@ -1,0 +1,24 @@
+[package]
+name = "wutengine_ecs"
+description = "ECS for WutEngine"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+homepage.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+[dependencies]
+wutengine_log = { workspace = true }
+
+hecs = { workspace = true, features = ["std"] }
+profiling = { workspace = true }
+derive_more = { workspace = true, features = ["debug", "display", "error"] }
+
+[lints]
+workspace = true

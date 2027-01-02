@@ -146,23 +146,27 @@ Done when the game loop runs at a steady pace on desktop and the web, with time 
   (step 21) doesn't touch game code ([Conventions and names](core/conventions.md), [Game size and
   precision](goals/game_size.md)).
 - The object model on hecs: entities, components, and systems with declared access, registered explicitly ([Object
-  model](world/object_model.md), [Time and the frame](core/frame.md)). Component UUIDs and component registration come
-  with reflection (step 9), their first user.
+  model](world/object_model.md), [Time and the frame](core/frame.md)). The API follows the old engine's: plain calls on
+  an entity, per-entity systems, and components that bring their systems. New next to it: systems over whole queries,
+  removing components, and explicit component registration. Component UUIDs come with reflection (step 9), their first
+  user.
 - **The scheduler on one thread,** proposed: systems are put into groups by their declared access and commands are
   applied after each group, as the design has it, but a group's systems run one after another. Step 10 runs them in
   parallel. Why the groups now: they decide when a command's effect becomes visible, so adding them later could change
-  how a game behaves.
+  how a game behaves. Running after an earlier system is in from this step on, for the same reason.
+- **The "runs while paused" flag on systems** ([Time and the frame](core/frame.md#time-rules)). Why now: the `window`
+  demo unpauses itself from its per-frame code, which would otherwise never run again once paused.
 - The transform hierarchy and its propagation pass, with local and world transforms; transform-less entities ([Object
   model](world/object_model.md)).
 - **Remove step 3's stand-in update hook,** porting the demos that use it to systems. Why: per-frame game code runs
   in systems, and the hook was only there until they existed.
-- **Open questions settled in this step** ([Open questions](open.md), marked step 4): the order of commands and new
-  entity IDs, the scheduler's placement rule, when systems can be registered, separate local and world transforms.
+- **Open questions settled in this step** ([Open questions](open.md), marked step 4): a new entity's world
+  transform before propagation, what changing a parent keeps, and the type of a local position.
 
 Demos:
-1. Several systems move a hierarchy of entities, and the demo logs a hash of every world transform after a set number
+1. Entities are spawned and despawned through commands, with their counts logged. The `window` demo runs on systems.
+2. Several systems move a hierarchy of entities, and the demo logs a hash of every world transform after a set number
    of fixed steps: the same hash on every run. Step 10 uses it to check the parallel scheduler.
-2. Entities are spawned and despawned through commands, with their counts logged.
 
 Done when Rust systems move a hierarchy of entities on desktop and the web.
 
@@ -262,7 +266,7 @@ Done when the room plays from start to exit on desktop and the web.
 
 ## 9. Reflection and configuration
 
-- Component UUIDs and explicit component registration. Reflection: serde values plus a derived schema; decide the
+- Component UUIDs, on step 4's component registration. Reflection: serde values plus a derived schema; decide the
   derive crate here ([Reflection](world/reflection.md)).
 - The typed configuration on top of it: sections registered in the entry point, the layered files, the command-line
   layer, and the engine's early sections; their steps go at the top of the start-up function
@@ -301,12 +305,11 @@ passes.
 - Memory attribution by logical counters, shown in the overlay ([Lifecycle and memory](core/lifecycle.md)).
 - The rest of the job system: frame work on rayon, `compute` on background workers of its own, budgeted work on the
   web ([Jobs and async](core/jobs.md)).
-- **Systems run in parallel:** the scheduler runs each group's systems at once, with explicit before/after orderings
-  and the schedule view ([Time and the frame](core/frame.md)). After the overlay, so the flamegraph and the schedule
-  view show what it does.
+- **Systems run in parallel:** the scheduler runs each group's systems at once, with the schedule view ([Time and the
+  frame](core/frame.md)). After the overlay, so the flamegraph and the schedule view show what it does.
 - **Open questions settled in this step** ([Open questions](open.md), marked step 10): cursor shapes and the
   development overlay (panels, profiler recording, diagnostics, input and cursor while open, the egui integration, the
-  flamegraph) with the overlay; system handles and services called from parallel systems with the scheduler.
+  flamegraph) with the overlay; services called from parallel systems with the scheduler.
 
 Demos, in the order they are built:
 1. **Overlay:** the first room with the flamegraph and the stats, in a browser too.

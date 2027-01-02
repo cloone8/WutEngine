@@ -625,6 +625,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
+name = "hecs"
+version = "0.11.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "48e3c283d70aecdae2f79a215b362512c0f3ae0d03b61b9eb44f833e553c4a61"
+dependencies = [
+ "foldhash",
+ "hashbrown 0.17.2",
+ "spin",
+]
+
+[[package]]
 name = "hello"
 version = "0.7.0"
 dependencies = [
@@ -1587,6 +1598,12 @@ dependencies = [
  "borsh",
  "serde_core",
 ]
+
+[[package]]
+name = "spin"
+version = "0.12.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0134f9043ed38b087ac4f7d4af44c79e2c9e5094421fe3164f435ce585953b10"
 
 [[package]]
 name = "spirv"
@@ -2612,6 +2629,7 @@ dependencies = [
  "wgpu",
  "winit",
  "wutengine_argparse",
+ "wutengine_ecs",
  "wutengine_executor",
  "wutengine_log",
  "wutengine_macro",
@@ -2626,6 +2644,16 @@ version = "0.7.0"
 dependencies = [
  "derive_more",
  "profiling",
+]
+
+[[package]]
+name = "wutengine_ecs"
+version = "0.7.0"
+dependencies = [
+ "derive_more",
+ "hecs",
+ "profiling",
+ "wutengine_log",
 ]
 
 [[package]]

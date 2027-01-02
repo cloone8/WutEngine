@@ -29,7 +29,8 @@ and configuration.
 
 ## Registration
 
-- **Explicit:** the game's entry point lists its component types; the derive only produces the schema. A scene that
+- **Explicit:** the game's entry point lists its component types, which also adds their systems ([Object
+  model](object_model.md#entities-and-components)); the derive only produces the schema. A scene that
   references an unknown type UUID gives a clear error. Why: automatic registration is hidden magic, which the Rust
   side rules out ([Principles](../goals/principles.md)).
 

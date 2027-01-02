@@ -11,7 +11,8 @@ pub mod time;
 pub mod window;
 pub use wutengine_macro::main;
 pub mod args;
-
+#[doc(inline)]
+pub use wutengine_ecs as ecs;
 #[doc(inline)]
 pub use wutengine_math as math;
 

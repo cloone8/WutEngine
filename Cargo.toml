@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
   "runtime/wutengine",
+  "runtime/wutengine_ecs",
   "runtime/wutengine_log",
   "runtime/wutengine_macro",
   "runtime/wutengine_math",
@@ -31,6 +32,7 @@ publish = false
 # Crates in the workspace
 wutengine = { version = "0.7.0", path = "runtime/wutengine" } # We want the default features here. Workspace tools can switch them off if needed
 
+wutengine_ecs = { version = "0.7.0", path = "runtime/wutengine_ecs", default-features = false }
 wutengine_log = { version = "0.7.0", path = "runtime/wutengine_log", default-features = false }
 wutengine_sync = { version = "0.7.0", path = "runtime/wutengine_sync", default-features = false }
 wutengine_macro = { version = "0.7.0", path = "runtime/wutengine_macro", default-features = false }
@@ -58,6 +60,7 @@ proc-macro2 = { version = "1", default-features = false }
 wgpu = { version = "31", default-features = false }
 glam = { version = "0.34", default-features = false }
 puffin_http = { version = "0.17" }
+hecs = { version = "0.11", default-features = false }
 
 
 [workspace.lints.rust]

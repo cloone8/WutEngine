@@ -61,13 +61,35 @@ Rust is the advanced tier, so Rust code may modify other entities as long as its
 - **Systems declare their data access, enforced by their types:** a system only receives what it declared, so
   undeclared access is a compile or registration error, not a silent race.
 - **Systems that don't conflict run in parallel.**
-- **Conflicting systems run in explicit before/after order where given, otherwise in registration order,** which is
-  deterministic; the result equals sequential execution in that order. There is no "ambiguous order" warning; a
-  schedule view in the development overlay shows sets and orderings.
-- **A system that writes only the entity it processes is spread over all cores automatically;** small workloads stay
-  on one thread.
-- **Cross-entity writes are allowed,** at the cost of that system's own parallelism, or go through commands.
-  Structural changes are commands ([Object model](../world/object_model.md)).
+- **Conflicting systems run in registration order,** which is deterministic; for component data, the result equals
+  sequential execution in that order. There is no "ambiguous order" warning; a schedule view in the development overlay
+  shows groups and orderings.
+- **Systems run in groups:** a system goes into the group after the last one that holds an earlier system it conflicts
+  with. Why not into the first group without a conflict: that can place it before an earlier system it conflicts with,
+  which breaks registration order (the old engine's scheduler did this).
+- **A system can be declared to run after an earlier one,** through the handle its registration returned; it then always
+  goes into a later group, conflict or not. Why: commands are applied after each group
+  ([Object model](../world/object_model.md#creation-and-destruction)), and spawning isn't declared access, so a system
+  that must see what another one spawned has to say so; otherwise the two may share a group, and it sees the new
+  entities a frame later. Handles exist only for systems already registered, so orderings can't form a cycle; one
+  across phases is an error at registration. Kept possible: running before a system that is registered later.
+- **Two forms of systems, in one schedule:**
+  - **per entity:** a query and a function called for each entity it matches. The engine runs the loop, so the system is
+    spread over all cores automatically (small workloads stay on one thread), and the function can't keep mutable state
+    of its own. Why now, while systems still run on one thread: the engine can only spread a loop it runs itself, so
+    adding this form later would mean rewriting game code;
+  - **whole queries:** the function gets its declared queries and loops itself. It may read and write other entities, at
+    the cost of that system's own parallelism.
+- **A system's own queries may not conflict, neither within one query nor between two:** writing a component that is
+  also read or written elsewhere in the same system is an error at registration. Filters don't count as access. Why: two
+  such queries in use at once would panic in the middle of a game, and only once an entity matches both. Kept possible:
+  allowing queries that conflict but are used one after the other, which breaks no existing game.
+- **Structural changes are commands** ([Object model](../world/object_model.md#creation-and-destruction)).
+- **Systems are registered only in the game's entry point,** on their own or with their component
+  ([Object model](../world/object_model.md#entities-and-components)). Why: registration order decides the result, so it
+  must not depend on what happens while the game runs.
+- **A registration names the system and its phase,** and optionally the systems it runs after and whether it runs while
+  paused ([Time rules](#time-rules)).
 
 Why: parallel should be the easy path for Rust programmers, not an opt-in, and declared access with a defined order
 gives the same determinism as a restrictive "own entity only" model. The scheduling idea is close to Bevy's; the
