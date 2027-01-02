@@ -10,6 +10,7 @@ use core::sync::atomic::Ordering;
 use wutengine_sync::Mutex;
 use wutengine_sync::thread_context;
 
+use crate::ecs;
 use crate::log;
 
 #[derive(Debug)]
@@ -98,6 +99,8 @@ pub(crate) fn run_started_hooks() {
     STARTED_HOOKS.for_each_hook_once(|hook| {
         hook();
     });
+
+    ecs::process_world_queue();
 }
 
 static QUITTING_HOOKS: RegisteredHooks<dyn FnOnce() + Send + 'static> = RegisteredHooks::new();

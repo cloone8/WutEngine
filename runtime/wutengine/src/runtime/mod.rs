@@ -10,6 +10,7 @@ use std::panic;
 use wutengine_sync::thread_context;
 
 use crate::args;
+use crate::ecs;
 use crate::log;
 use crate::panic_handling;
 use crate::platform;
@@ -108,6 +109,7 @@ pub(crate) fn run(
     window::init();
 
     time::set_fixed_delta(Duration::from_secs_f64(1.0 / 60.0)); // TODO: Make configurable
+    ecs::init();
 
     #[cfg(feature = "interactive")]
     if !is_headless() {

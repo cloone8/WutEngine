@@ -8,8 +8,13 @@ and what the player and the editor see.
 - **Scripts never crash the engine.** Invalid data from a script can produce an invalid result, never a panic:
   uploading a mesh with invalid triangles logs errors, and the mesh isn't rendered. Since a panic always ends the game
   (below), no script input may reach an assert.
-- **Engine-internal code asserts liberally** to prevent invalid states.
-- **Log rather than crash** wherever an error can be logged.
+- **Each response in this chapter is a maximum, not a requirement:** an engine bug may panic, misuse may log an error,
+  a failure of the outside world may be fatal. Prefer the mildest response that doesn't hide the problem. Why: a panic
+  ends the player's game without a save, and many bugs can be reported without that.
+- **Engine-internal code prefers logging an error over asserting** when it can carry on in a valid state (skip the item,
+  keep the old value). It asserts when carrying on would corrupt state, or would only fail later, away from the cause.
+- **An engine bug is never hidden:** it is logged as an error, not a warning, and says what was wrong. Silently skipping
+  it or substituting a default isn't enough.
 - **The API isn't shaped around engine-internal programming mistakes.** A simpler API that logs errors and assumes
   correct use, or enforces it with the type system, is preferred over one that makes callers handle such errors.
 - **A gradient by level:** the lower-level the code, the more it asserts and returns errors; the higher-level, the less
@@ -26,11 +31,14 @@ and what the player and the editor see.
 - **Misuse with no meaningful result** (reading a destroyed entity's position): scripts throw, caught at the callback
   like any script error; Rust logs and returns a neutral value (zero, identity, empty).
   Why: a panic is against the API rule, and `Result` everywhere against the simple API.
+- **The one misuse that may panic: using an engine service before it exists,** such as spawning an entity in the entry
+  point. The message says where the call belongs instead (the Started hook, for example). Why: it fails on the first
+  run, so players never see it, and there is no neutral value to return.
 - **The game's own Rust code follows the same rules** when calling the API. A panic in the game's Rust code is the
   game's decision and is respected: the engine doesn't catch it (no `catch_unwind`).
-- **`assert!` by default, `debug_assert!` only where the check would cost too much performance.** Accepted: an
-  internal assert that fires in a shipped game ends it. Why: most checks are cheap, help the compiler optimize, and are
-  wanted in shipped builds.
+- **Where the engine asserts: `assert!` by default, `debug_assert!` only where the check would cost too much
+  performance.** Accepted: an internal assert that fires in a shipped game ends it. Why: most checks are cheap, help the
+  compiler optimize, and are wanted in shipped builds.
 
 ## Missing assets: whose mistake decides
 
@@ -85,7 +93,7 @@ and what the player and the editor see.
 
 - **Device loss is reported and the game exits** through `fatal_error` ("the graphics device stopped responding"). In
   the editor, unsaved work is lost until crash recovery exists ([Editor](../editor/README.md)).
-- **A wgpu validation error is an engine bug,** since the engine validates first: treated as a failed assert.
+- **A wgpu validation error is an engine bug,** since the engine validates first, and is handled like any other.
 - **GPU out of memory when creating a buffer or texture is fatal for now,** through `fatal_error` ("not enough
   graphics memory"). Smarter degradation (evicting unused assets, dropping mip levels, retrying) comes with streaming
   and budgets. Why fatal for now: until then a failed resource needn't be marked and avoided, since the game ends.

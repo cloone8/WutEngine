@@ -147,7 +147,11 @@ fn adapter_supported(adapter: &Adapter) -> bool {
 }
 
 /// Initializes the renderer, making sure it supports at least the given surface
-pub async fn init_renderer(adapter: Adapter, adapter_features: Features) -> bool {
+pub async fn init_renderer(
+    adapter: Adapter,
+    adapter_features: Features,
+    on_fatal_error: impl Fn(&str) -> ! + Send + Sync + 'static,
+) -> bool {
     log::debug!("Initializing renderer");
 
     let (device, queue) = match adapter
@@ -165,8 +169,18 @@ pub async fn init_renderer(adapter: Adapter, adapter_features: Features) -> bool
         }
     };
 
-    device.set_device_lost_callback(on_device_lost);
-    device.on_uncaptured_error(Arc::new(on_uncaptured_error));
+    let on_fatal_error_handler = Arc::new(on_fatal_error);
+
+    {
+        let err_handler = Arc::clone(&on_fatal_error_handler);
+        device.set_device_lost_callback(move |reason, message| {
+            on_device_lost(reason, &message, err_handler.as_ref());
+        });
+    }
+
+    device.on_uncaptured_error(Arc::new(move |error| {
+        on_uncaptured_error(error, on_fatal_error_handler.as_ref());
+    }));
 
     RENDERER
         .set(Renderer::new(adapter, device, queue))
@@ -175,20 +189,33 @@ pub async fn init_renderer(adapter: Adapter, adapter_features: Features) -> bool
     true
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "WGPU API")]
-fn on_device_lost(reason: wgpu::DeviceLostReason, message: String) {
+fn on_device_lost(
+    reason: wgpu::DeviceLostReason,
+    message: &str,
+    on_fatal_error: &impl Fn(&str) -> !,
+) {
     let reason_str = match reason {
         wgpu::DeviceLostReason::Unknown => "<unknown>",
         wgpu::DeviceLostReason::Destroyed => "<device destroyed>",
     };
 
-    panic!("Fatal graphics error: Graphics device lost due to {reason_str}: {message}");
+    on_fatal_error(format!("Graphics device lost due to {reason_str}: {message}").as_str());
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "WGPU API")]
-fn on_uncaptured_error(error: wgpu::Error) {
-    //TODO: Not always panic
-    panic!("Fatal graphics error: {error}");
+fn on_uncaptured_error(error: wgpu::Error, on_fatal_error: &impl Fn(&str) -> !) {
+    match error {
+        wgpu::Error::OutOfMemory { source } => {
+            on_fatal_error(format!("Graphics device out of memory. Source: {source}").as_str());
+        }
+        wgpu::Error::Validation {
+            source,
+            description,
+        } => log::error!("Graphics validation error: {description}. Source: {source}"),
+        wgpu::Error::Internal {
+            source,
+            description,
+        } => log::error!("Internal WGPU graphics error: {description}. Source: {source}"),
+    }
 }
 
 fn backends_to_str(backends: wgpu::Backends) -> String {

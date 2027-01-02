@@ -90,7 +90,7 @@ Variants are an optimization, not a correctness requirement.
 
 ## A shader that fails to compile
 
-**naga validates every shader before wgpu sees it,** since a wgpu validation error counts as a failed assert
+**naga validates every shader before wgpu sees it,** since a wgpu validation error counts as an engine bug
 ([Error handling](../core/errors.md)).
 - **A build with a broken shader fails,** with the error mapped to the graph node or source line.
 - **In the editor and play mode, a shader that never compiled draws the error material** and logs the error

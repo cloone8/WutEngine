@@ -130,7 +130,12 @@ async fn initialize_renderer(
 
     // And with the adapter and its features, we can set up the actual device and the rest of the
     // renderer
-    if !renderer::init_renderer(adapter, adapter_features).await {
+    //
+    // `fatal_error` is called from a closure because passing it directly loses its `#[track_caller]`
+    // location, and the log would then point into the standard library
+    let on_fatal_error = |message: &str| runtime::fatal_error(message);
+
+    if !renderer::init_renderer(adapter, adapter_features, on_fatal_error).await {
         runtime::fatal_error("Failed to set up renderer");
     }
 

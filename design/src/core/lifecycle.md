@@ -52,7 +52,8 @@ dependencies when they are built.
   Why: the simplest way to back plain functions; an owned `Engine` value in a global slot would add little.
 - **Conventions that follow:** services are initialized only by the start-up function, in its order; a service that
   must be replaceable while running holds a swappable value in its static; touching a service before it's initialized
-  is an engine bug (an assert); there is no engine in tests, only pure-logic tests.
+  may panic, whether engine or game code does it ([Error handling](errors.md#who-handles-what)); there is no engine in
+  tests, only pure-logic tests.
 
 ## Shut-down: flush and exit
 

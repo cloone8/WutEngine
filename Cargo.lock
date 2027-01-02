@@ -2654,6 +2654,7 @@ dependencies = [
  "hecs",
  "profiling",
  "wutengine_log",
+ "wutengine_sync",
 ]
 
 [[package]]

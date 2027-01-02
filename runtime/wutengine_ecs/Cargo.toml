@@ -15,6 +15,7 @@ readme = "README.md"
 
 [dependencies]
 wutengine_log = { workspace = true }
+wutengine_sync = { workspace = true }
 
 hecs = { workspace = true, features = ["std"] }
 profiling = { workspace = true }
