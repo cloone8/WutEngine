@@ -83,7 +83,10 @@ impl TimeState {
 /// The current time state
 static TIME_STATE: TimeState = TimeState::new();
 
-/// Returns the game time in seconds. Scaled by the time scale, and stopped while the game is paused
+/// Returns the game time in seconds. Scaled by the time scale, and stopped while the game is
+/// paused.
+///
+/// When queried from within the `fixed update`, returns the same as [`fixed_time`] instead.
 #[must_use]
 #[inline]
 pub fn time() -> f64 {
@@ -91,6 +94,8 @@ pub fn time() -> f64 {
 }
 
 /// Returns the exact game time in nanoseconds. See [`time`]
+///
+/// When queried from within the `fixed update`, returns the same as [`fixed_time_nanos`] instead.
 #[must_use]
 #[inline]
 pub fn time_nanos() -> u64 {
@@ -178,7 +183,8 @@ pub fn unpause() {
 }
 
 /// Returns the game time this frame took in seconds. Scaled by the time scale, and zero while the game is paused.
-/// Inside the fixed update, returns the fixed step instead
+///
+/// When queried from within the `fixed update`, returns the same as [`fixed_delta`] instead.
 #[must_use]
 #[inline]
 pub fn delta() -> f32 {
@@ -186,6 +192,8 @@ pub fn delta() -> f32 {
 }
 
 /// Returns the exact game time this frame took in nanoseconds. See [`delta`]
+///
+/// When queried from within the `fixed update`, returns the same as [`fixed_delta_nanos`] instead.
 #[must_use]
 #[inline]
 pub fn delta_nanos() -> u64 {
